@@ -107,7 +107,7 @@ export const ENEMY_CONFIG: Record<EnemyType | BossType, EnemyConfig> = {
         meleeDamage: 0,
         meleeKnockback: 0,
         meleeCooldown: 1,
-        spawn: { threat: 2.5, maxAlive: 3, unlockProgress: 0.15, startWeight: 10, endWeight: 24 },
+        spawn: { threat: 2.5, maxAlive: 1, unlockProgress: 0.15, startWeight: 10, endWeight: 24 },
         attacks: {
             trigger: { range: 190, damage: 0, knockback: 0, cooldown: 0, chargeTime: 1.4, duration: 10 },
         },
