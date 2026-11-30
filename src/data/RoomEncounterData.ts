@@ -5,14 +5,14 @@ export const WAVE_ENCOUNTERS: RoomEncounterConfig[] = [
         id: "enc_kinetic_vanguard",
         label: "Kinetic Vanguard",
         waves: 9,
-        enemyPool: ["chaser", "flanker", "exploder", "splitter", "tank"],
+        enemyPool: ["chaser", "flanker", "exploder", "splitter", "tank", "seeker_nest"],
         chaosPresets: ["detonator_rush", "mitosis_swarm"],
     },
     {
         id: "enc_armored_bastion",
         label: "Armored Bastion",
         waves: 9,
-        enemyPool: ["chaser", "flanker", "ranger", "shielder", "tank"],
+        enemyPool: ["chaser", "ranger", "shielder", "tank"],
         chaosPresets: ["shielded_rangers"],
     },
 ];
@@ -22,7 +22,7 @@ export const BOSS_ENCOUNTERS: RoomEncounterConfig[] = [
         id: "enc_boss_architect",
         label: "The Architect",
         waves: 1,
-        enemyPool: ["ranger", "shielder", "chaser"],
+        enemyPool: ["flanker", "chaser", "splitter", "seeker_nest"],
         bossType: "architect",
     },
     {

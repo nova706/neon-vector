@@ -1,5 +1,5 @@
-export type EnemyType = "chaser" | "exploder" | "ranger" | "splitter" | "tank" | "flanker" | "shielder";
-export const ENEMY_TYPES: EnemyType[] = ["chaser", "exploder", "ranger", "splitter", "tank", "flanker", "shielder"];
+export type EnemyType = "chaser" | "exploder" | "ranger" | "splitter" | "tank" | "flanker" | "shielder" | "seeker" | "seeker_cage" | "seeker_nest";
+export const ENEMY_TYPES: EnemyType[] = ["chaser", "exploder", "ranger", "splitter", "tank", "flanker", "shielder", "seeker_nest"];
 
 export type BossType = "architect" | "warden" | "singularity";
 export const BOSS_TYPES: BossType[] = ["architect", "warden", "singularity"];
@@ -80,6 +80,37 @@ export const ENEMY_CONFIG: Record<EnemyType | BossType, EnemyConfig> = {
         attacks: {
             ranged_beam: { range: 300, damage: 7, knockback: 110, cooldown: 1 }
         }
+    },
+    seeker: {
+        health: 30,
+        speed: 340,
+        radius: 9,
+        color: 0xffcc33,
+        meleeDamage: 12,
+        meleeKnockback: 0,
+        meleeCooldown: 0.5,
+    },
+    seeker_cage: {
+        health: 140,
+        speed: 0,
+        radius: 26,
+        color: 0x33e6ff,
+        meleeDamage: 0,
+        meleeKnockback: 0,
+        meleeCooldown: 1,
+    },
+    seeker_nest: {
+        health: 40,
+        speed: 0,
+        radius: 18,
+        color: 0xffaa00,
+        meleeDamage: 0,
+        meleeKnockback: 0,
+        meleeCooldown: 1,
+        spawn: { threat: 2.5, maxAlive: 3, unlockProgress: 0.15, startWeight: 10, endWeight: 24 },
+        attacks: {
+            trigger: { range: 190, damage: 0, knockback: 0, cooldown: 0, chargeTime: 1.4, duration: 10 },
+        },
     },
     splitter: {
         health: 55,

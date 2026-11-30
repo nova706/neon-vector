@@ -96,15 +96,33 @@ export class NeonVectorScene extends Phaser.Scene {
         this.physics.add.collider(this.playerGroup, this.mapController.wallGroup);
         this.physics.add.collider(this.enemyGroup, this.mapController.wallGroup);
 
-        this.physics.add.collider(this.playerGroup, this.enemyGroup, (playerObj, enemyObj) => {
-            const player = playerObj as PlayerEntity;
-            const enemy = enemyObj as EnemyEntity;
-            if (!player.alive || !enemy.alive) return;
+        this.physics.add.collider(
+            this.playerGroup,
+            this.enemyGroup,
+            (playerObj, enemyObj) => {
+                const player = playerObj as PlayerEntity;
+                const enemy = enemyObj as EnemyEntity;
+                if (!player.alive || !enemy.alive) return;
 
-            // contact damage + shove on touch
-            enemy.onTouchPlayer(player);
+                // contact damage + shove on touch
+                enemy.onTouchPlayer(player);
+            },
+            (playerObj, enemyObj) => {
+                const player = playerObj as PlayerEntity;
+                const enemy = enemyObj as EnemyEntity;
 
-        });
+                // Skip physical separation for cages (so trapped players stay centered inside)
+                // and for seekers (so they don't shove the player before spawning the cage)
+                if (enemy.type === "seeker_cage" || enemy.type === "seeker") {
+                    if (player.alive && enemy.alive) {
+                        enemy.onTouchPlayer(player);
+                    }
+                    return false;
+                }
+
+                return true;
+            }
+        );
 
         this.events.on("player-died", this.onPlayerDied, this);
 

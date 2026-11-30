@@ -42,7 +42,13 @@ export abstract class EnemyEntity extends Phaser.GameObjects.Container implement
         return true;
     }
 
-    constructor(scene: NeonVectorScene, x: number, y: number, readonly type: EnemyType | BossType, wave: number, playerCount: number,) {
+    constructor(scene: NeonVectorScene,
+        x: number,
+        y: number,
+        readonly type: EnemyType | BossType,
+        wave: number,
+        playerCount: number) {
+
         super(scene, x, y);
         this.scene = scene;
 
@@ -92,11 +98,11 @@ export abstract class EnemyEntity extends Phaser.GameObjects.Container implement
         if (this.canAct()) {
             if (this.shouldTrackTarget) {
                 this.currentTarget = this.findNearestPlayer();
-                this.setAttackAngle(this.currentTarget);
             } else if (!this.isValidTarget(this.currentTarget)) {
                 this.currentTarget = undefined;
             }
 
+            this.setAttackAngle(this.currentTarget);
             this.updateBehavior(delta);
         } else {
             this.currentTarget = undefined;
@@ -153,6 +159,10 @@ export abstract class EnemyEntity extends Phaser.GameObjects.Container implement
         }
 
         return closest;
+    }
+
+    protected isValidTarget(target?: Attacker): boolean {
+        return Boolean(target && target.alive && !target.stats.hasTag("invisible"));
     }
 
     protected setAttackAngle(target?: Attacker): void {
@@ -348,9 +358,5 @@ export abstract class EnemyEntity extends Phaser.GameObjects.Container implement
             graphics.lineStyle(3, 0xffffff, 0.95);
             graphics.strokeRect(-this.radius, -this.radius - 9, this.radius * 2 * this.currentHealth / this.stats.getStat('maxHealth'), 3);
         }
-    }
-
-    private isValidTarget(target?: Attacker): boolean {
-        return Boolean(target && target.alive && !target.stats.hasTag("invisible"));
     }
 }

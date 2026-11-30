@@ -5,6 +5,9 @@ import { EnemyShielder } from "./EnemyShielder";
 import type { EnemyEntity } from "./EnemyEntity";
 import type { NeonVectorScene } from "../../scene/NeonVectorScene";
 import type { EnemyType } from "../../data/EnemyData";
+import { EnemySeeker } from "./EnemySeeker";
+import { EnemySeekerCage } from "./EnemySeekerCage";
+import { EnemySeekerNest } from "./EnemySeekerNest";
 
 type Constructor = new (
     scene: NeonVectorScene,
@@ -21,7 +24,10 @@ const REGISTRY: Record<EnemyType, Constructor> = {
     chaser: EnemyChaser,
     splitter: EnemyChaser,
     tank: EnemyChaser,
-    flanker: EnemyChaser
+    flanker: EnemyChaser,
+    seeker: EnemySeeker,
+    seeker_cage: EnemySeekerCage,
+    seeker_nest: EnemySeekerNest
 };
 
 export const EnemyFactory = {

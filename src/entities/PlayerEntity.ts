@@ -10,7 +10,7 @@ import { StatComponent } from "../systems/stats/StatComponent";
 import type { SuperBase } from "./Supers/SuperBase";
 import { SuperFactory } from "./Supers/SuperFactory";
 import { devState, IS_TEST_MODE } from "../data/DevData";
-import { REVIVE_CONFIG } from "../data/PlayerData";
+import { PlayerConfig, REVIVE_CONFIG } from "../data/PlayerData";
 import { HitIFrame } from "../systems/stats/Buffs";
 
 export class PlayerEntity extends Phaser.GameObjects.Container implements Attacker {
@@ -32,7 +32,7 @@ export class PlayerEntity extends Phaser.GameObjects.Container implements Attack
     public superCooldown: number = 0;
     public minorCooldown: number = 0;
 
-    radius = 15;
+    radius = PlayerConfig.radius;
     attackAngle = -Math.PI / 2;
     alive = true;
     color: number;
@@ -74,16 +74,16 @@ export class PlayerEntity extends Phaser.GameObjects.Container implements Attack
         this.currentSuper = SuperFactory.create(this.loadout.super, this);
 
         this.stats = new StatComponent({
-            maxHealth: 220,
-            healthRegen: 30,
-            healthRegenDelay: 3,
-            maxOvershield: 50,
-            damageTakenMultiplier: 1,
-            moveSpeed: 250,
-            damageMultiplier: 1.0,
-            attackSpeedMultiplier: 1.0,
-            superCooldownMultiplier: 1.0,
-            abilityCooldownMultiplier: 1.0
+            maxHealth: PlayerConfig.maxHealth,
+            healthRegen: PlayerConfig.healthRegen,
+            healthRegenDelay: PlayerConfig.healthRegenDelay,
+            maxOvershield: PlayerConfig.maxOvershield,
+            damageTakenMultiplier: PlayerConfig.damageTakenMultiplier,
+            moveSpeed: PlayerConfig.moveSpeed,
+            damageMultiplier: PlayerConfig.damageMultiplier,
+            attackSpeedMultiplier: PlayerConfig.attackSpeedMultiplier,
+            superCooldownMultiplier: PlayerConfig.superCooldownMultiplier,
+            abilityCooldownMultiplier: PlayerConfig.abilityCooldownMultiplier
         });
         this.currentHealth = this.stats.getStat("maxHealth");
 

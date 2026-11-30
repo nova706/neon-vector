@@ -139,8 +139,7 @@ export class RoomController {
         const aliveCounts = new Map<EnemyType, number>();
 
         for (const enemy of this.scene.getEnemies()) {
-
-            if (!enemy.alive || enemy.isBoss) continue;
+            if (!enemy.alive || enemy.isBoss || enemy.type === "seeker_cage") continue;
 
             const type = enemy.type as EnemyType;
             nonBossCount++;
@@ -289,5 +288,10 @@ export class RoomController {
         this.isCleared = true;
         this.scene.onWaveCleared();
         this.scene.onRoomCleared();
+
+        // Destroy all cages when the room is cleared
+        this.scene.getEnemies()
+            .filter(enemy => enemy.alive && enemy.type === "seeker_cage")
+            .forEach(enemy => enemy.destroy());
     }
 }
