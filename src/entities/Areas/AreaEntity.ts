@@ -23,7 +23,6 @@ export abstract class AreaEntity extends Phaser.GameObjects.Container {
         this.graphic = scene.add.graphics();
         this.add(this.graphic);
         scene.add.existing(this);
-        this.draw();
     }
 
     update(delta: number): void {

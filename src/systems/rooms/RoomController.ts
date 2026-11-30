@@ -1,20 +1,19 @@
 import Phaser from "phaser";
-import type { EnemyType } from "../../types";
 import type { NeonVectorScene } from "../../scene/NeonVectorScene";
-import type { ObjectiveManager } from "../ObjectiveManager";
+import type { ObjectiveManager } from "../objectives/ObjectiveManager";
 import type { RunRoomNode } from "../../interfaces/RoomInterfaces";
-import { ENEMY_SPAWN_RULES, WAVE_DEFAULTS } from "../../data/WaveData";
+import { WAVE_DEFAULTS } from "../../data/WaveData";
+import { ENEMY_CONFIG, type EnemyType } from "../../data/EnemyData";
 import { devState, IS_TEST_MODE } from "../../data/DevData";
 import { CHAOS_ENCOUNTERS } from "../../data/RoomEncounterData";
+import type { BossBase } from "../../entities/Bosses/BossBase";
 
-interface ActiveWavePlan {
-    queue: EnemyType[];
-    spawnInterval: number;
-    isBossWave: boolean;
-    addPool: EnemyType[];
-    batchSize: number;
-    batchInterval: number;
-    maxActive: number;
+interface WaveState {
+    totalBudget: number;
+    remainingBudget: number;
+    presetQueue?: EnemyType[];
+    trickleInterval: number;
+    hasBoss: boolean;
 }
 
 export class RoomController {
@@ -22,10 +21,11 @@ export class RoomController {
     public currentWave = 0;
     public isCleared = false;
 
-    private plan!: ActiveWavePlan;
+    private wave!: WaveState;
+    private activeBoss?: BossBase;
     private spawnTimer = 0;
+    private waveElapsed = 0;
     private breakTimer = 0;
-    private batchTimer = 0;
     private active = false;
 
     constructor(
@@ -41,83 +41,124 @@ export class RoomController {
     }
 
     public get totalWaves(): number {
-        return WAVE_DEFAULTS.wavesPerRoom;
+        return this.node.encounter.waves ?? WAVE_DEFAULTS.wavesPerRoom;
     }
 
     public startEncounter(): void {
         this.active = true;
         this.isCleared = false;
         this.currentWave = 0;
+        this.activeBoss = undefined;
         this.startNextWave();
     }
 
     public update(delta: number): void {
         if (!this.active || this.isCleared) return;
-
         if (IS_TEST_MODE && devState.pauseSpawning) return;
 
-        // 1. Drain current wave's spawn queue
-        if (this.plan.queue.length > 0) {
+        this.waveElapsed += delta;
+        const { aliveThreat, aliveCounts, nonBossCount } = this.measureRoomThreat();
+        const playerCount = Math.max(1, this.scene.getPlayers().length);
+        const aliveCap = this.getAliveThreatCap(this.scene.waveNumber, playerCount, this.wave.hasBoss);
+
+        // 1. Unified trickle spawner (normal waves, chaos waves, and continuous boss adds)
+        const hasMoreToSpawn = this.wave.hasBoss
+            ? Boolean(this.activeBoss?.alive)
+            : (this.wave.presetQueue ? this.wave.presetQueue.length > 0 : this.wave.remainingBudget > 0);
+
+        if (hasMoreToSpawn && aliveThreat < aliveCap) {
             this.spawnTimer -= delta;
             if (this.spawnTimer <= 0) {
-                this.scene.spawnEnemy(this.plan.queue.shift()!);
-                this.spawnTimer = this.plan.spawnInterval;
+                this.spawnTimer = this.wave.trickleInterval;
+                this.spawnNextEnemy(aliveCounts);
+            }
+        }
+
+        // 2. Boss wave stays active until the boss is dead and remaining adds are cleared
+        if (this.wave.hasBoss) {
+            if (!this.activeBoss?.alive && nonBossCount === 0 && !this.objectiveManager.isActive) {
+                this.completeRoom();
             }
             return;
         }
 
-        const enemies = this.scene.getEnemies();
-        const bossAlive = enemies.some((e) => e.type === "boss");
+        // 3. Wave progression: early-advance at 80% cleared on intermediate waves; 100% clear on final wave
+        const isFinalWave = this.currentWave >= this.totalWaves;
+        const unspawnedThreat = this.wave.presetQueue
+            ? this.wave.presetQueue.reduce((sum, t) => sum + (ENEMY_CONFIG[t].spawn?.threat ?? 1), 0)
+            : this.wave.remainingBudget;
+        const remainingWaveThreat = unspawnedThreat + aliveThreat;
 
-        // 2. Boss Wave: spawn nuisance batches on a fixed interval while boss lives
-        if (this.plan.isBossWave && bossAlive) {
-            this.updateBossBatches(delta, enemies.length);
-            return;
-        }
+        if (!isFinalWave) {
+            const thresholdMet = remainingWaveThreat <= this.wave.totalBudget * WAVE_DEFAULTS.waveAdvanceClearRatio;
+            const stalledOut = this.waveElapsed >= WAVE_DEFAULTS.maxWaveStallTime && aliveThreat < aliveCap;
 
-        // 3. Wait until all enemies are destroyed... allow advancing waves while an object is going
-        if (enemies.length > 0) return;
-
-        if (this.currentWave < this.totalWaves) {
-            this.breakTimer += delta;
-            if (this.breakTimer >= WAVE_DEFAULTS.interWaveBreak) {
-                this.breakTimer = 0;
-                this.scene.onWaveCleared();
-                this.startNextWave();
+            if (thresholdMet || stalledOut) {
+                this.breakTimer += delta;
+                if (this.breakTimer >= WAVE_DEFAULTS.interWaveBreak) {
+                    this.scene.onWaveCleared();
+                    this.startNextWave();
+                }
             }
-        } else if (!this.objectiveManager.isActive) {
-
-            // don't clear the room until the objective is done
-            this.isCleared = true;
-            this.scene.onWaveCleared();
-            this.scene.onRoomCleared();
+        } else if (remainingWaveThreat <= 0 && nonBossCount === 0 && !this.objectiveManager.isActive) {
+            this.completeRoom();
         }
     }
 
-    private updateBossBatches(delta: number, currentEnemyCount: number): void {
-        if (currentEnemyCount >= this.plan.maxActive) return;
-
-        this.batchTimer -= delta;
-        if (this.batchTimer <= 0) {
-            this.batchTimer = this.plan.batchInterval;
-            const roomLeft = this.plan.maxActive - currentEnemyCount;
-            const toSpawn = Math.min(this.plan.batchSize, roomLeft);
-
-            for (let i = 0; i < toSpawn; i++) {
-                this.scene.spawnEnemy(Phaser.Utils.Array.GetRandom(this.plan.addPool));
-            }
+    private spawnNextEnemy(aliveCounts: Map<EnemyType, number>): void {
+        if (this.wave.presetQueue) {
+            const next = this.wave.presetQueue.shift();
+            if (next) this.scene.spawnEnemy(next);
+            return;
         }
+
+        const budget = this.wave.hasBoss ? Infinity : this.wave.remainingBudget;
+        const picked = this.pickWeightedEnemy(
+            this.node.encounter.enemyPool,
+            this.scene.waveNumber,
+            budget,
+            aliveCounts,
+            this.wave.hasBoss
+        );
+
+        if (!picked) {
+            this.wave.remainingBudget = 0;
+            return;
+        }
+
+        this.scene.spawnEnemy(picked);
+        if (!this.wave.hasBoss) {
+            const cost = ENEMY_CONFIG[picked].spawn?.threat ?? 1;
+            this.wave.remainingBudget = Math.max(0, this.wave.remainingBudget - cost);
+        }
+    }
+
+    private measureRoomThreat(): { aliveThreat: number; aliveCounts: Map<EnemyType, number>; nonBossCount: number } {
+        let aliveThreat = 0;
+        let nonBossCount = 0;
+        const aliveCounts = new Map<EnemyType, number>();
+
+        for (const enemy of this.scene.getEnemies()) {
+
+            if (!enemy.alive || enemy.isBoss) continue;
+
+            const type = enemy.type as EnemyType;
+            nonBossCount++;
+            aliveThreat += ENEMY_CONFIG[type]?.spawn?.threat ?? 1;
+            aliveCounts.set(type, (aliveCounts.get(type) ?? 0) + 1);
+        }
+
+        return { aliveThreat, aliveCounts, nonBossCount };
     }
 
     private startNextWave(): void {
         this.currentWave += 1;
+        this.waveElapsed = 0;
         this.breakTimer = 0;
+        this.spawnTimer = 0;
 
         const globalWave = this.scene.waveNumber;
-        this.plan = this.buildWavePlan(this.currentWave, globalWave);
-
-        this.spawnTimer = 0;
-        this.batchTimer = this.plan.batchInterval;
+        this.wave = this.buildWave(this.currentWave, globalWave);
 
         this.scene.events.emit("wave-started", {
             roomWave: this.currentWave,
@@ -126,114 +167,127 @@ export class RoomController {
         });
     }
 
-    private buildWavePlan(roomWave: number, globalWave: number): ActiveWavePlan {
+    private buildWave(roomWave: number, globalWave: number): WaveState {
         const enc = this.node.encounter;
-        const reinf = enc.bossReinforcements;
+        const playerCount = Math.max(1, this.scene.getPlayers().length);
 
-        const basePlan: ActiveWavePlan = {
-            queue: [],
-            spawnInterval: WAVE_DEFAULTS.spawnInterval,
-            isBossWave: false,
-            addPool: reinf?.addPool ?? WAVE_DEFAULTS.defaultAddPool,
-            batchSize: reinf?.batchSize ?? WAVE_DEFAULTS.bossAddBatchSize,
-            batchInterval: reinf?.batchInterval ?? WAVE_DEFAULTS.bossAddInterval,
-            maxActive: reinf?.maxActiveEnemies ?? WAVE_DEFAULTS.bossMaxActiveEnemies,
-        };
-
-        // --- WAVE 10: BOSS ENCOUNTER ---
-        if (roomWave === this.totalWaves) {
-            const boss = enc.bossType ?? "boss";
-            const guards = enc.bossGuards ?? WAVE_DEFAULTS.defaultBossGuards;
+        if (roomWave === this.totalWaves && enc.bossType) {
+            this.activeBoss = this.scene.spawnBoss(enc.bossType);
             return {
-                ...basePlan,
-                isBossWave: true,
-                queue: [boss, ...guards],
-                spawnInterval: WAVE_DEFAULTS.bossGuardSpawnInterval,
+                totalBudget: 0,
+                remainingBudget: 0,
+                trickleInterval: WAVE_DEFAULTS.bossTrickleInterval,
+                hasBoss: true,
             };
         }
 
-        // --- WAVES 3, 6, 9: CHAOS WAVE ---
-        if (roomWave % WAVE_DEFAULTS.chaosWaveInterval === 0) {
-            const presetType = enc.chaosPresets?.length
-                ? Phaser.Utils.Array.GetRandom(enc.chaosPresets)
-                : undefined;
-
-            if (presetType) {
-                const preset = CHAOS_ENCOUNTERS[presetType];
-                return {
-                    ...basePlan,
-                    queue: [...preset.enemies],
-                    spawnInterval: preset.spawnInterval ?? WAVE_DEFAULTS.chaosSpawnInterval,
-                };
-            }
-
-            const swarmCount = Math.round(
-                (WAVE_DEFAULTS.baseEnemyCount + globalWave * WAVE_DEFAULTS.countPerGlobalWave) *
-                WAVE_DEFAULTS.chaosCountMultiplier
-            );
+        if (roomWave % WAVE_DEFAULTS.chaosWaveInterval === 0 && enc.chaosPresets?.length) {
+            const preset = CHAOS_ENCOUNTERS[Phaser.Utils.Array.GetRandom(enc.chaosPresets)];
+            const totalBudget = preset.enemies.reduce((sum, t) => sum + (ENEMY_CONFIG[t].spawn?.threat ?? 1), 0);
             return {
-                ...basePlan,
-                queue: this.sampleEnemies(enc.enemyPool, swarmCount, this.scene.waveNumber),
-                spawnInterval: WAVE_DEFAULTS.chaosSpawnInterval,
+                totalBudget,
+                remainingBudget: totalBudget,
+                presetQueue: [...preset.enemies],
+                trickleInterval: preset.spawnInterval ?? WAVE_DEFAULTS.chaosTrickleInterval,
+                hasBoss: false,
             };
         }
 
-        // --- STANDARD WAVES: SCALING + RANDOM BONUS OBJECTIVE ---
-        const count = WAVE_DEFAULTS.baseEnemyCount + Math.floor(globalWave * WAVE_DEFAULTS.countPerGlobalWave);
         this.maybeTriggerBonusObjective(globalWave);
+        const totalBudget = this.getWaveThreatBudget(globalWave, playerCount);
 
         return {
-            ...basePlan,
-            queue: this.sampleEnemies(enc.enemyPool, count, this.scene.waveNumber),
+            totalBudget,
+            remainingBudget: totalBudget,
+            trickleInterval: WAVE_DEFAULTS.trickleInterval,
+            hasBoss: false,
         };
     }
 
     private maybeTriggerBonusObjective(globalWave: number): void {
-        if (this.objectiveManager.isActive) return;
+        if (this.objectiveManager.isActive || this.node.encounter.bossType) return;
 
-        const chance = Math.min(
-            WAVE_DEFAULTS.maxObjectiveChance,
-            WAVE_DEFAULTS.baseObjectiveChance + globalWave * WAVE_DEFAULTS.objectiveChancePerWave
-        );
+        const t = this.getRunProgress(globalWave);
+        const chance = Phaser.Math.Linear(WAVE_DEFAULTS.baseObjectiveChance, WAVE_DEFAULTS.endObjectiveChance, t);
 
         if (Math.random() < chance) {
-            const objective = Phaser.Utils.Array.GetRandom(WAVE_DEFAULTS.objectivePool);
-            this.objectiveManager.beginObjective(objective);
+            const pool = this.node.encounter.objectivePool ?? WAVE_DEFAULTS.objectivePool;
+            this.objectiveManager.beginObjective(Phaser.Utils.Array.GetRandom(pool));
         }
     }
 
-    private sampleEnemies(pool: EnemyType[], count: number, globalWave: number): EnemyType[] {
-        // 1. Filter to enemies unlocked by the current globalWave and compute their current weight
-        const weightedPool = pool
-            .map((type) => {
-                const rule = ENEMY_SPAWN_RULES[type];
-                if (!rule || globalWave < rule.minWave) return { type, weight: 0 };
+    private getRunProgress(globalWave: number): number {
+        if (WAVE_DEFAULTS.targetEndWave <= 1) return 1;
+        return Phaser.Math.Clamp((globalWave - 1) / (WAVE_DEFAULTS.targetEndWave - 1), 0, 1);
+    }
 
-                const wavesSinceUnlock = globalWave - rule.minWave;
-                const rawWeight = rule.baseWeight + wavesSinceUnlock * rule.weightPerWave;
-                const weight = Phaser.Math.Clamp(rawWeight, rule.minWeight, rule.maxWeight);
+    private getWaveThreatBudget(globalWave: number, playerCount: number): number {
+        const t = this.getRunProgress(globalWave);
+        const base = Phaser.Math.Linear(WAVE_DEFAULTS.baseWaveThreat, WAVE_DEFAULTS.endWaveThreat, t);
+        const coopMult = 1 + Math.max(0, playerCount - 1) * WAVE_DEFAULTS.threatPerExtraPlayer;
+        return Math.round(base * coopMult);
+    }
+
+    private getAliveThreatCap(globalWave: number, playerCount: number, isBossWave: boolean): number {
+        const coopMult = 1 + Math.max(0, playerCount - 1) * WAVE_DEFAULTS.threatPerExtraPlayer;
+        if (isBossWave) {
+            return Math.round(WAVE_DEFAULTS.bossAliveAddThreatCap * coopMult);
+        }
+        const t = this.getRunProgress(globalWave);
+        const base = Phaser.Math.Linear(WAVE_DEFAULTS.baseAliveThreatCap, WAVE_DEFAULTS.endAliveThreatCap, t);
+        return Math.round(base * coopMult);
+    }
+
+    private pickWeightedEnemy(
+        pool: EnemyType[],
+        globalWave: number,
+        remainingBudget: number,
+        aliveCounts: Map<EnemyType, number>,
+        isBossWave: boolean
+    ): EnemyType | null {
+        const progress = this.getRunProgress(globalWave);
+
+        const candidates = pool
+            .map((type) => {
+                const spawn = ENEMY_CONFIG[type].spawn;
+                if (!spawn || progress < spawn.unlockProgress) return null;
+                if (spawn.threat > remainingBudget) return null;
+
+                const maxAllowed = isBossWave ? Math.min(spawn.maxAlive, WAVE_DEFAULTS.bossMaxPerRole) : spawn.maxAlive;
+                if ((aliveCounts.get(type) ?? 0) >= maxAllowed) return null;
+                const span = Math.max(0.001, 1 - spawn.unlockProgress);
+                const localT = Phaser.Math.Clamp((progress - spawn.unlockProgress) / span, 0, 1);
+                const weight = Phaser.Math.Linear(spawn.startWeight, spawn.endWeight, localT);
                 return { type, weight };
             })
-            .filter((entry) => entry.weight > 0);
+            .filter((c): c is { type: EnemyType; weight: number } => c !== null && c.weight > 0);
 
-        // Fallback: if all pool enemies had minWave > globalWave, use the lowest-minWave enemy in the pool
-        if (weightedPool.length === 0) {
-            const fallback = [...pool].sort(
-                (a, b) => (ENEMY_SPAWN_RULES[a]?.minWave ?? 1) - (ENEMY_SPAWN_RULES[b]?.minWave ?? 1)
-            )[0];
-            return Array.from({ length: count }, () => fallback);
+        if (candidates.length === 0) {
+            const cheapest = [...pool]
+                .filter((type) => {
+                    const spawn = ENEMY_CONFIG[type].spawn;
+                    if (!spawn) return false;
+                    const maxAllowed = isBossWave ? Math.min(spawn.maxAlive, WAVE_DEFAULTS.bossMaxPerRole) : spawn.maxAlive;
+                    return (aliveCounts.get(type) ?? 0) < maxAllowed;
+                })
+                .sort((a, b) => (ENEMY_CONFIG[a].spawn?.threat ?? 99) - (ENEMY_CONFIG[b].spawn?.threat ?? 99));
+            return cheapest[0] ?? null;
         }
 
-        const totalWeight = weightedPool.reduce((sum, entry) => sum + entry.weight, 0);
+        const totalWeight = candidates.reduce((sum, c) => sum + c.weight, 0);
+        let roll = Math.random() * totalWeight;
 
-        // 2. Roll each enemy using weighted random selection
-        return Array.from({ length: count }, () => {
-            let roll = Math.random() * totalWeight;
-            for (const entry of weightedPool) {
-                roll -= entry.weight;
-                if (roll <= 0) return entry.type;
-            }
-            return weightedPool[weightedPool.length - 1].type;
-        });
+        for (const c of candidates) {
+            roll -= c.weight;
+            if (roll <= 0) return c.type;
+        }
+
+        return candidates[candidates.length - 1].type;
+    }
+
+    private completeRoom(): void {
+        this.isCleared = true;
+        this.scene.onWaveCleared();
+        this.scene.onRoomCleared();
     }
 }

@@ -1,12 +1,11 @@
 import type { AbilityData } from "../../data/AbilityData";
-import type { IAttacker } from "../../interfaces/IAttacker";
 import { AbilityBase } from "./AbilityBase";
 
 export class AbilityShockwave extends AbilityBase {
 
-    protected executeAbility(attacker: IAttacker, stats: AbilityData): void {
-        attacker.scene.damageEnemiesNear(attacker.x, attacker.y, stats.range || 0, stats.damage || 0, stats.knockback || 0, attacker);
-        attacker.scene.effectsManager.addExpandingRing(attacker.x, attacker.y, stats.range || 0, attacker.color, 0.42);
+    protected executeAbility(stats: AbilityData): void {
+        this.attacker.scene.damageEnemiesNear(this.attacker.x, this.attacker.y, stats.range || 0, stats.damage || 0, stats.knockback || 0, this.attacker);
+        this.attacker.scene.effectsManager.addExpandingRing(this.attacker.x, this.attacker.y, stats.range || 0, this.attacker.color, 0.42);
     }
-    
+
 }

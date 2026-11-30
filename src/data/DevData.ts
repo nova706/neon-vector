@@ -1,4 +1,4 @@
-export const IS_TEST_MODE = import.meta.env.VITE_TEST_MODE === "true";
+export const IS_TEST_MODE = (import.meta as any).env.VITE_TEST_MODE === "true";
 
 export interface DevDebugState {
     godMode: boolean;             // Take damage & hit-stun, but HP never drops below 1

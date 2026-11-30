@@ -1,4 +1,4 @@
-import type { IAttacker } from "../../interfaces/IAttacker";
+import type { Attacker } from "../../interfaces/Attacker";
 
 export type StatType = 
     // Survivability (Capacities & Rates)
@@ -13,7 +13,7 @@ export type StatType =
 
     // Offense (Multipliers applied to whatever weapon is equipped)
     | 'damageMultiplier'     // Base: 1.0 (1.25 = +25% Empowered)
-    | 'attackRateMultiplier' // Base: 1.0 (1.2 = +20% faster firing)
+    | 'attackSpeedMultiplier' // Base: 1.0 (1.2 = +20% faster firing)
 
     // Abilities & Super Cooldown
     | 'superCooldownMultiplier'    // Base: 1.0 (2.0 = cooldown ticks twice as fast)
@@ -40,16 +40,19 @@ export type StatusEffectId =
     | "invisibility"
     | "slow"
     | "shielded"
+    | "boss_player_modifier"
+    | "immune"
     | "wave_modifier"
+    | "staggered"
 
 export interface StatusEffect {
     id: StatusEffectId;       // e.g., 'damage_totem', 'tether_weaken', 'blink_invuln'
     duration: number;         // Remaining time in seconds (Infinity for passive/aura)
-    source?: IAttacker;
+    source?: Attacker;
     modifiers?: StatModifier[];
     traits?: StatusEffectTrait[];
 
     // Optional hooks for complex mechanics (like sharing or DoTs)
-    onTick?: (target: IAttacker, delta: number) => void;
-    onTakeDamage?: (target: IAttacker, amount: number, source?: IAttacker) => void;
+    onTick?: (target: Attacker, delta: number) => void;
+    onTakeDamage?: (target: Attacker, amount: number, source?: Attacker) => void;
 }

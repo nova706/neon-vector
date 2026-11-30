@@ -1,59 +1,70 @@
 import Phaser from "phaser";
-import type { EnemyType } from "../../types";
 import type { PlayerEntity } from "../PlayerEntity";
 import type { NeonVectorScene } from "../../scene/NeonVectorScene";
-import { ENEMY_CONFIG } from "../../data/EnemyData";
-import type { IAttacker } from "../../interfaces/IAttacker";
+import { BOSS_TYPES, ENEMY_CONFIG, type BossType, type EnemyAttack, type EnemyConfig, type EnemyType } from "../../data/EnemyData";
+import type { Attacker } from "../../interfaces/Attacker";
 import { StatComponent } from "../../systems/stats/StatComponent";
-import { WaveModifier } from "../../systems/stats/Buffs";
+import { PlayerCountModifier, WaveModifier } from "../../systems/stats/Buffs";
 import { devState, IS_TEST_MODE } from "../../data/DevData";
 
-export class EnemyEntity extends Phaser.GameObjects.Container implements IAttacker {
+export abstract class EnemyEntity extends Phaser.GameObjects.Container implements Attacker {
     declare body: Phaser.Physics.Arcade.Body;
 
     readonly id: string = Phaser.Math.RND.uuid();
 
     readonly graphic: Phaser.GameObjects.Graphics;
     readonly scene: NeonVectorScene;
-    readonly radius: number;
+    radius: number;
 
     readonly stats: StatComponent;
 
     protected aiState: 'CHASE' | 'HOLD' | 'RETREAT' = 'CHASE';
 
     currentHealth: number;
-    damageAmount: number = 0;
-    attackCooldown = 0;
+    protected attackCooldown = 0;
+    protected meleeCooldown = 0;
+    protected maxSpeed = 360;
     alive = true;
+    protected config: EnemyConfig;
 
     private knockbackTime = 0;
 
     public attackAngle = 0;
     public color: number;
 
-    constructor(scene: NeonVectorScene, x: number, y: number, readonly type: EnemyType, wave: number) {
+    protected currentTarget?: Attacker;
+
+    get isBoss() {
+        return BOSS_TYPES.includes(this.type as any);
+    }
+
+    protected get shouldTrackTarget(): boolean {
+        return true;
+    }
+
+    constructor(scene: NeonVectorScene, x: number, y: number, readonly type: EnemyType | BossType, wave: number, playerCount: number,) {
         super(scene, x, y);
         this.scene = scene;
 
-        const config = ENEMY_CONFIG[type];
-        this.radius = config.radius;
-        this.color = config.color;
-        this.damageAmount = config.damage;
+        this.config = ENEMY_CONFIG[type]; // TODO: this does not work because it passes in "boss"
+        this.radius = this.config.radius;
+        this.color = this.config.color;
 
         this.stats = new StatComponent({
-            maxHealth: config.health,
+            maxHealth: this.config.health,
             healthRegen: 0,
             healthRegenDelay: 0,
             maxOvershield: 0,
-            damageTakenMultiplier: this.type === "tank" || this.type === "boss" ? 0.72 : 1,
-            moveSpeed: config.speed,
+            damageTakenMultiplier: 1,
+            moveSpeed: this.config.speed,
             damageMultiplier: 1.0,
-            attackRateMultiplier: 1.0,
+            attackSpeedMultiplier: 1.0,
             superCooldownMultiplier: 0,
             abilityCooldownMultiplier: 0
         });
-        this.currentHealth = this.stats.getStat("maxHealth");
         this.stats.applyEffect(WaveModifier(wave));
+        this.stats.applyEffect(PlayerCountModifier(playerCount));
+        this.currentHealth = this.stats.getStat("maxHealth");
 
         this.graphic = scene.add.graphics();
         this.add(this.graphic);
@@ -61,67 +72,93 @@ export class EnemyEntity extends Phaser.GameObjects.Container implements IAttack
         scene.add.existing(this);
         scene.physics.add.existing(this);
 
-        this.body.setCircle(this.radius);
+        this.body.setCircle(this.radius, -this.radius, -this.radius);
         this.body.setCollideWorldBounds(true);
-        this.body.setBounce(type === "boss" || type === "tank" ? 0.15 : 0.55);
+        this.body.setBounce(0.55);
         this.body.setDamping(true);
         this.body.setDrag(90);
-        this.body.setMaxVelocity(360, 360);
+        this.body.setMaxVelocity(this.maxSpeed, this.maxSpeed);
     }
 
     update(delta: number): void {
+        if (!this.alive) return;
 
         this.stats.update(delta, this);
 
-        this.attackCooldown = Math.max(0, this.attackCooldown - delta * this.stats.getStat("attackRateMultiplier"));
-        if (!this.alive) return;
+        const attackSpeed = this.stats.getStat("attackSpeedMultiplier");
+        this.attackCooldown = Math.max(0, this.attackCooldown - delta * attackSpeed);
+        this.meleeCooldown = Math.max(0, this.meleeCooldown - delta * attackSpeed);
+
+        if (this.canAct()) {
+            if (this.shouldTrackTarget) {
+                this.currentTarget = this.findNearestPlayer();
+                this.setAttackAngle(this.currentTarget);
+            } else if (!this.isValidTarget(this.currentTarget)) {
+                this.currentTarget = undefined;
+            }
+
+            this.updateBehavior(delta);
+        } else {
+            this.currentTarget = undefined;
+        }
+
         this.draw();
     }
 
-    fixedUpdate(players: PlayerEntity[]) {
-        if (!this.alive) return null;
+    fixedUpdate(): void {
+        if (!this.alive) return;
+
+        if (!this.canAct()) {
+            this.body.setVelocity(0, 0);
+            return;
+        }
 
         if (this.knockbackTime > 0) {
             this.knockbackTime = Math.max(0, this.knockbackTime - 1 / 60);
             if (this.knockbackTime === 0) this.body.setDamping(true);
-            return null;
-        }
-
-        if (IS_TEST_MODE && devState.disableEnemyAI) {
-            this.body?.setVelocity(0, 0);
             return;
         }
 
-        // Find nearest visible target player
-        const target = this.findNearestPlayer(players);
-
-        if (!target) {
-            this.body.setVelocity(0, 0);
-            return null;
+        // Guard against target dying or cloaking between update() and fixedUpdate()
+        if (!this.isValidTarget(this.currentTarget)) {
+            this.currentTarget = undefined;
         }
 
-        // Keep attacker direction math updated dynamically
-        this.attackAngle = Phaser.Math.Angle.Between(this.x, this.y, target.x, target.y);
-        const distance = Phaser.Math.Distance.Between(this.x, this.y, target.x, target.y);
-
-        // Delegate execution pattern down to strategies
-        let attackedPlayer = this.executeMovement(target, distance, this.attackAngle);
-
-        // TODO: If in range and there is a visible target, execute attack logic
-        var damageAmount = this.damageAmount * this.stats.getStat('damageMultiplier');
-        if (attackedPlayer) attackedPlayer.takeDamage(damageAmount, this);
+        this.updateMovement();
     }
 
-    protected executeMovement(target: PlayerEntity, distance: number, angle: number): PlayerEntity | null {
-        return null;
+    /** Override for timers, attack state machines, ranged shots, and telegraphs */
+    protected updateBehavior(_delta: number): void { }
+
+    /** Override for Arcade Physics velocity / steering */
+    protected updateMovement(): void { }
+
+    protected canAct(): boolean {
+        return !(IS_TEST_MODE && devState.disableEnemyAI);
     }
 
-    protected findNearestPlayer(players: PlayerEntity[]): PlayerEntity | undefined {
-        const selection = players
-            .filter((player) => player.alive && !player.stats.hasTag("invisible"))
-            .sort((a, b) => Phaser.Math.Distance.Between(this.x, this.y, a.x, a.y) - Phaser.Math.Distance.Between(this.x, this.y, b.x, b.y));
+    protected findNearestPlayer(): Attacker | undefined {
+        let closest: Attacker | undefined;
+        let bestDistSq = Infinity;
 
-        return selection?.length > 0 ? selection[0] : undefined;
+        for (const player of this.scene.getPlayers()) {
+            if (!player.alive || player.stats.hasTag("invisible")) continue;
+            const dx = player.x - this.x;
+            const dy = player.y - this.y;
+            const distSq = dx * dx + dy * dy;
+            if (distSq < bestDistSq) {
+                bestDistSq = distSq;
+                closest = player;
+            }
+        }
+
+        return closest;
+    }
+
+    protected setAttackAngle(target?: Attacker): void {
+        if (target) {
+            this.attackAngle = Math.atan2(target.y - this.y, target.x - this.x);
+        }
     }
 
     /**
@@ -176,6 +213,55 @@ export class EnemyEntity extends Phaser.GameObjects.Container implements IAttack
         }
     }
 
+    public onTouchPlayer(player: PlayerEntity): void {
+        if (!player.alive) return;
+
+        if (this.meleeCooldown > 0) return;
+
+        this.resetMeleeCooldown();
+        var damageAmount = this.config.meleeDamage * this.stats.getStat('damageMultiplier');
+
+        player.takeDamage(damageAmount, this, this.config.meleeKnockback);
+    }
+
+    protected damagePlayersInRadius(
+        x: number,
+        y: number,
+        radius: number,
+        damage: number,
+        knockbackForce: number = 0,
+        falloff: number = 0
+    ): void {
+        const clampedFalloff = Phaser.Math.Clamp(falloff, 0, 1);
+
+        for (const player of this.scene.getPlayers()) {
+            if (!player.alive) continue;
+
+            const distance = Phaser.Math.Distance.Between(x, y, player.x, player.y);
+            if (distance <= radius) {
+                const ratio = radius > 0 ? distance / radius : 0;
+                const finalDamage = damage * (1 - ratio * clampedFalloff);
+                const finalKnockback = knockbackForce * (1 - ratio * clampedFalloff);
+
+                player.takeDamage(finalDamage, this, finalKnockback);
+            }
+        }
+    }
+
+    protected resetAttackCooldown(attack: EnemyAttack): void {
+        this.attackCooldown = attack.cooldown;
+    }
+
+    protected resetMeleeCooldown(): void {
+        this.meleeCooldown = this.config.meleeCooldown;
+    }
+
+    protected getAttackByKey(attackKey: string): EnemyAttack {
+        const attack = this.config.attacks?.[attackKey];
+        if (!attack) throw new Error(`Attack type ${attackKey} not found`);
+        return attack;
+    }
+
     applyKnockback(angle: number, force: number): void {
         if (force <= 0) return;
         this.knockbackTime = Math.max(this.knockbackTime, 0.22);
@@ -186,7 +272,7 @@ export class EnemyEntity extends Phaser.GameObjects.Container implements IAttack
         );
     }
 
-    takeDamage(amount: number, source?: IAttacker, knockback = 100, isCrit = false): void {
+    takeDamage(amount: number, source?: Attacker, knockback = 100, isCrit = false): void {
         if (!this.alive) return;
 
         if (this.stats.hasTag('invulnerable')) {
@@ -201,8 +287,11 @@ export class EnemyEntity extends Phaser.GameObjects.Container implements IAttack
 
         this.currentHealth = Math.max(0, this.currentHealth - finalDamage);
 
-        const angle = source ? Phaser.Math.Angle.Between(source.x, source.y, this.x, this.y) : 0;
-        this.applyKnockback(angle, knockback);
+        if (knockback > 0) {
+            const angle = source ? Phaser.Math.Angle.Between(source.x, source.y, this.x, this.y) : 0;
+            this.applyKnockback(angle, knockback);
+        }
+
         this.scene.effectsManager.emitParticles(this.x, this.y, this.color, isCrit ? 10 : 4);
 
         this.scene.effectsManager.addDamageNumber(
@@ -242,7 +331,7 @@ export class EnemyEntity extends Phaser.GameObjects.Container implements IAttack
     protected draw(): void {
         const graphics = this.graphic;
         graphics.clear();
-        graphics.lineStyle(this.type === "boss" ? 4 : 2.5, this.color, 1);
+        graphics.lineStyle(2.5, this.color, 1);
         graphics.fillStyle(this.color, 0.16);
         graphics.fillCircle(0, 0, this.radius);
         graphics.strokeCircle(0, 0, this.radius);
@@ -255,9 +344,13 @@ export class EnemyEntity extends Phaser.GameObjects.Container implements IAttack
         graphics.closePath();
         graphics.strokePath();
 
-        if (this.type === "boss" || this.type === "tank") {
+        if (this.type === "tank") {
             graphics.lineStyle(3, 0xffffff, 0.95);
             graphics.strokeRect(-this.radius, -this.radius - 9, this.radius * 2 * this.currentHealth / this.stats.getStat('maxHealth'), 3);
         }
+    }
+
+    private isValidTarget(target?: Attacker): boolean {
+        return Boolean(target && target.alive && !target.stats.hasTag("invisible"));
     }
 }

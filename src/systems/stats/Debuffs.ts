@@ -1,7 +1,7 @@
-import type { IAttacker } from "../../interfaces/IAttacker";
+import type { Attacker } from "../../interfaces/Attacker";
 import type { StatusEffect } from "./Stats";
 
-export const Tethered = (onTakeDamage: (hitEnemy: IAttacker, amount: number) => void): StatusEffect => {
+export const Tethered = (onTakeDamage: (hitEnemy: Attacker, amount: number) => void): StatusEffect => {
     return {
         id: 'super_tether',
         duration: 0.15,
@@ -21,3 +21,11 @@ export const Slowed: StatusEffect = {
         { stat: 'moveSpeed', op: 'percentMult', value: 0.50 }
     ],
 }
+
+export const Staggered = (duration: number): StatusEffect => ({
+    id: "staggered",
+    duration, // Auto-expires in StatComponent.update(delta)!
+    modifiers: [
+        { stat: "damageTakenMultiplier", op: "percentMult", value: 1.25 },
+    ],
+});

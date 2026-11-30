@@ -3,6 +3,8 @@ import type { NeonVectorScene } from "../../scene/NeonVectorScene";
 import { ObjectiveTimerBar } from "./ObjectiveTimerBar";
 import { PlayerHudRow } from "./PlayerHudRow";
 import { getRenderScale, ROOM_HEIGHT, ROOM_WIDTH } from "../../boot/phaserConfig";
+import { BossHealthBar } from "./BossHealthBar";
+import type { BossBase } from "../Bosses/BossBase";
 
 export type HudAnchor =
 
@@ -30,9 +32,11 @@ export class Hud extends Phaser.GameObjects.Container {
 
     private waveText: Phaser.GameObjects.Text;
     private objectiveBar: ObjectiveTimerBar;
+    private bossHealthBar: BossHealthBar;
     private playerRow: PlayerHudRow;
     private toastText: Phaser.GameObjects.Text;
     private toastTimer = 0;
+    private activeBoss?: BossBase;
 
     constructor(scene: NeonVectorScene) {
         super(scene, 0, 0);
@@ -46,8 +50,7 @@ export class Hud extends Phaser.GameObjects.Container {
             (scene.scale.height - ROOM_HEIGHT) * 0.5
         );
 
-        // 1. Top-Center: Wave & Enemy Counter
-        // Origin (0.5, 0) + getWidth: () => 0 anchors the exact text center to screenWidth / 2
+        // Top-Center: Wave & Enemy Counter
         this.waveText = scene.add.text(0, 0, "", {
             color: "#eaf2ff",
             fontFamily: "monospace",
@@ -64,7 +67,7 @@ export class Hud extends Phaser.GameObjects.Container {
             getHeight: () => this.waveText.height,
         });
 
-        // 2. Top-Center (Below Wave Text): Objective Timer Bar
+        // Top-Center (Below Wave Text): Objective Timer Bar
         this.objectiveBar = new ObjectiveTimerBar(scene, renderScale);
         this.addWidget(this.objectiveBar, {
             anchor: "top-center",
@@ -73,7 +76,16 @@ export class Hud extends Phaser.GameObjects.Container {
             getHeight: () => this.objectiveBar.barHeight,
         });
 
-        // 3. Bottom-Center: Up to 4 Player Cards (Left to Right)
+        // Top-Center instead of Objective Timer Bar when there is a boss
+        this.bossHealthBar = new BossHealthBar(scene, renderScale);
+        this.addWidget(this.bossHealthBar, {
+            anchor: "top-center",
+            offsetY: 42,
+            getWidth: () => this.bossHealthBar.barWidth,
+            getHeight: () => this.bossHealthBar.barHeight,
+        });
+
+        // Bottom-Center: Up to 4 Player Cards (Left to Right)
         this.playerRow = new PlayerHudRow(scene, renderScale);
         this.addWidget(this.playerRow, {
             anchor: "bottom-center",
@@ -99,6 +111,7 @@ export class Hud extends Phaser.GameObjects.Container {
         scene.events.on("wave-started", this.onWaveStarted, this);
         scene.events.on("objective-started", this.onObjectiveStarted, this);
         scene.events.on("objective-completed", this.onObjectiveCompleted, this);
+        scene.events.on("boss-spawned", this.onBossSpawned, this);
         this.scene.scale.on(Phaser.Scale.Events.RESIZE, this.layout, this);
         this.layout();
     }
@@ -155,20 +168,28 @@ export class Hud extends Phaser.GameObjects.Container {
     }
 
     public update(): void {
-        // 1. Top-Center Wave Counter
+        // Top-Center Wave Counter
         const wave = String(this.scene.waveNumber).padStart(2, "0");
         const enemyCount = this.scene.getEnemies().length;
         this.waveText.setText(`WAVE ${wave}  ·  ENEMIES ${enemyCount}`);
 
-        // 2. Top-Center Objective Bar
-        const objMgr = this.scene.objectiveManager;
-        this.objectiveBar.render(
-            objMgr.objective,
-            objMgr.objectiveTimer,
-            objMgr.getProgressRatio()
-        );
+        // Top-Center Objective Bar or Boss Health bar
+        const hasLivingBoss = Boolean(this.activeBoss?.alive);
+        this.bossHealthBar.setVisible(hasLivingBoss);
+        this.objectiveBar.setVisible(!hasLivingBoss);
 
-        // 3. Bottom-Center Player Cards (re-center only if player count changes)
+        if (hasLivingBoss && this.activeBoss) {
+            this.bossHealthBar.render(this.activeBoss);
+        } else {
+            const objMgr = this.scene.objectiveManager;
+            this.objectiveBar.render(
+                objMgr.objective,
+                objMgr.objectiveTimer,
+                objMgr.getProgressRatio()
+            );
+        }
+
+        // Bottom-Center Player Cards (re-center only if player count changes)
         const playerCountChanged = this.playerRow.render(this.scene.getPlayers());
         if (playerCountChanged) {
             this.layout();
@@ -202,10 +223,16 @@ export class Hud extends Phaser.GameObjects.Container {
         this.showToast("OBJECTIVE COMPLETE");
     }
 
+    private onBossSpawned({ boss }: { boss: BossBase }): void {
+        this.activeBoss = boss;
+        this.showToast(`WARNING: ${boss.bossConfig.name}`);
+    }
+
     public override destroy(fromScene?: boolean): void {
         this.scene.events.off("wave-started", this.onWaveStarted, this);
         this.scene.events.off("objective-started", this.onObjectiveStarted, this);
         this.scene.events.off("objective-completed", this.onObjectiveCompleted, this);
+        this.scene.events.off("boss-spawned", this.onBossSpawned, this);
         this.scene.scale.off(Phaser.Scale.Events.RESIZE, this.layout, this);
         super.destroy(fromScene);
     }

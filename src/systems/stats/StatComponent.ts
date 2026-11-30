@@ -1,4 +1,4 @@
-import type { IAttacker } from "../../interfaces/IAttacker";
+import type { Attacker } from "../../interfaces/Attacker";
 import type { StatusEffectTrait, StatType, StatusEffect, StatusEffectId } from "./Stats";
 
 export class StatComponent {
@@ -34,7 +34,7 @@ export class StatComponent {
         return false;
     }
 
-    public update(delta: number, owner: IAttacker): void {
+    public update(delta: number, owner: Attacker): void {
         for (const [key, effect] of this.activeEffects.entries()) {
             effect.onTick?.(owner, delta);
             

@@ -9,7 +9,7 @@ export class DamageNumberEntity extends Phaser.GameObjects.Text {
     private readonly initialScale: number;
 
     constructor(scene: Phaser.Scene, x: number, y: number, amount: number, isCrit = false) {
-        const rounded = Math.max(1, Math.round(amount));
+        const rounded = Math.max(0, Math.round(amount));
         const label = isCrit ? `${rounded}!` : `${rounded}`;
         const jitterX = Phaser.Math.Between(-10, 10);
         const startY = y - 14;

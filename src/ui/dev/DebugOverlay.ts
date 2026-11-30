@@ -1,7 +1,8 @@
 import { IS_TEST_MODE, devState } from "../../data/DevData";
-import { ROOM_ENCOUNTERS } from "../../data/RoomEncounterData";
+import { BOSS_TYPES, ENEMY_TYPES, type BossType, type EnemyType } from "../../data/EnemyData";
+import { BOSS_ENCOUNTERS, WAVE_ENCOUNTERS } from "../../data/RoomEncounterData";
 import type { NeonVectorScene } from "../../scene/NeonVectorScene";
-import { ENEMY_TYPES, objectiveTypes, type EnemyType } from "../../types";
+import { objectiveTypes } from "../../types";
 
 export function mountDevOverlay(scene: NeonVectorScene): () => void {
     if (!IS_TEST_MODE) return () => {};
@@ -56,6 +57,10 @@ export function mountDevOverlay(scene: NeonVectorScene): () => void {
             <button id="dev-revive-player">Revive Player</button>
 
             <hr style="border-color:#263052; width:100%;">
+            <div style="color:#55f6ff;">Boss:</div>
+            <div id="dev-boss-btns" style="display:grid; grid-template-columns:1fr 1fr; gap:4px;"></div>
+
+            <hr style="border-color:#263052; width:100%;">
             <div style="color:#55f6ff;">Spawn Enemy:</div>
             <div id="dev-enemy-btns" style="display:grid; grid-template-columns:1fr 1fr; gap:4px;"></div>
 
@@ -103,6 +108,16 @@ export function mountDevOverlay(scene: NeonVectorScene): () => void {
         player?.revive(1);
     };
 
+    // Boss spawn buttons
+    const bossGrid = panel.querySelector("#dev-boss-btns")!;
+    BOSS_TYPES.forEach((type: BossType) => {
+        const btn = document.createElement("button");
+        btn.textContent = `+ ${type}`;
+        btn.style.cursor = "pointer";
+        btn.onclick = () => scene.spawnBoss(type);
+        bossGrid.appendChild(btn);
+    });
+
     // Enemy spawn buttons
     const enemyGrid = panel.querySelector("#dev-enemy-btns")!;
     ENEMY_TYPES.forEach((type: EnemyType) => {
@@ -113,9 +128,11 @@ export function mountDevOverlay(scene: NeonVectorScene): () => void {
         enemyGrid.appendChild(btn);
     });
 
+    const encounters = [...WAVE_ENCOUNTERS, ...BOSS_ENCOUNTERS];
+
     // Encounter selector & room actions
     const encSelect = panel.querySelector<HTMLSelectElement>("#dev-encounter-select")!;
-    ROOM_ENCOUNTERS.forEach((enc) => {
+    encounters.forEach((enc) => {
         const opt = document.createElement("option");
         opt.value = enc.id;
         opt.textContent = enc.label;
@@ -141,7 +158,7 @@ export function mountDevOverlay(scene: NeonVectorScene): () => void {
     };
 
     panel.querySelector<HTMLButtonElement>("#dev-load-encounter")!.onclick = () => {
-        const chosen = ROOM_ENCOUNTERS.find((e) => e.id === encSelect.value);
+        const chosen = encounters.find((e) => e.id === encSelect.value);
         if (chosen) scene.debugStartEncounter(chosen);
     };
 

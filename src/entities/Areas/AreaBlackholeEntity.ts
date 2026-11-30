@@ -3,7 +3,7 @@ import type { NeonVectorScene } from "../../scene/NeonVectorScene";
 import { AreaEntity } from "./AreaEntity";
 import { AREA_REGISTRY } from "../../data/AreaData";
 import { Slowed } from "../../systems/stats/Debuffs";
-import type { IAttacker } from "../../interfaces/IAttacker";
+import type { Attacker } from "../../interfaces/Attacker";
 
 export class AreaBlackholeEntity extends AreaEntity {
 
@@ -22,10 +22,10 @@ export class AreaBlackholeEntity extends AreaEntity {
 
     override onUpdateEffect(delta: number): void {
 
-        const players = this.scene.getPlayers().map(p => p as IAttacker);
-        const enemies = this.scene.getEnemies().map(e => e as IAttacker);
+        const players = this.scene.getPlayers().map(p => p as Attacker);
+        const enemies = this.scene.getEnemies().map(e => e as Attacker);
 
-        players.concat(enemies).forEach((attacker: IAttacker) => {
+        players.concat(enemies).forEach((attacker: Attacker) => {
             if (!attacker.alive) return;
             const distance = Phaser.Math.Distance.Between(attacker.x, attacker.y, this.x, this.y);
 

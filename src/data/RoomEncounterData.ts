@@ -1,31 +1,43 @@
 import type { ChaosWavePreset, RoomEncounterConfig } from "../interfaces/RoomInterfaces";
 
-export const ROOM_ENCOUNTERS: RoomEncounterConfig[] = [
+export const WAVE_ENCOUNTERS: RoomEncounterConfig[] = [
     {
         id: "enc_kinetic_vanguard",
-        label: "Kinetic",
+        label: "Kinetic Vanguard",
+        waves: 9,
         enemyPool: ["chaser", "flanker", "exploder", "splitter", "tank"],
         chaosPresets: ["detonator_rush", "mitosis_swarm"],
-        bossType: "boss",
-        bossGuards: ["shielder", "ranger", "flanker"],
-        bossReinforcements: {
-            addPool: ["chaser", "exploder", "flanker"],
-            batchSize: 3,
-            batchInterval: 6.0,
-        },
     },
     {
         id: "enc_armored_bastion",
         label: "Armored Bastion",
+        waves: 9,
         enemyPool: ["chaser", "flanker", "ranger", "shielder", "tank"],
         chaosPresets: ["shielded_rangers"],
-        bossType: "boss",
-        bossGuards: ["tank", "shielder", "shielder"],
-        bossReinforcements: {
-            addPool: ["chaser", "ranger"],
-            batchSize: 3,
-            batchInterval: 6.5,
-        },
+    },
+];
+
+export const BOSS_ENCOUNTERS: RoomEncounterConfig[] = [
+    {
+        id: "enc_boss_architect",
+        label: "The Architect",
+        waves: 1,
+        enemyPool: ["ranger", "shielder", "chaser"],
+        bossType: "architect",
+    },
+    {
+        id: "enc_boss_warden",
+        label: "The Warden",
+        waves: 1,
+        enemyPool: ["flanker", "chaser", "exploder"],
+        bossType: "warden",
+    },
+    {
+        id: "enc_boss_singularity",
+        label: "The Singularity",
+        waves: 1,
+        enemyPool: ["exploder", "splitter", "chaser"],
+        bossType: "singularity",
     },
 ];
 

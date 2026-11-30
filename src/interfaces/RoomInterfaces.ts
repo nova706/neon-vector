@@ -1,5 +1,6 @@
+import type { BossType, EnemyType } from "../data/EnemyData";
 import type { ChaosWaveType } from "../data/RoomEncounterData";
-import type { EnemyType, ObjectiveType } from "../types";
+import type { ObjectiveType } from "../types";
 
 export type PortSlot = "N1" | "N2" | "S1" | "S2" | "W" | "E";
 
@@ -32,24 +33,14 @@ export interface ChaosWavePreset {
     spawnInterval?: number;
 }
 
-export interface BossReinforcementConfig {
-    addPool?: EnemyType[];
-    batchSize?: number;
-    batchInterval?: number;
-    maxActiveEnemies?: number;
-}
-
 export interface RoomEncounterConfig {
     id: string;
     label: string;
+    waves?: number; // Defaults to WAVE_DEFAULTS.wavesPerRoom (10)
     enemyPool: EnemyType[];
-    isSplitCoop?: boolean;
-    /** Optional themed chaos waves (triggered on waves 3, 6, 9) */
     chaosPresets?: ChaosWaveType[];
-    /** Optional wave 10 boss override */
-    bossType?: EnemyType;
-    bossGuards?: EnemyType[];
-    bossReinforcements?: BossReinforcementConfig;
+    objectivePool?: ObjectiveType[];
+    bossType?: BossType; // If set, spawns on the final wave
 }
 
 export interface RunRoomNode {

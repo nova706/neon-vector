@@ -1,12 +1,10 @@
 import type { AbilityData } from "../../data/AbilityData";
-import type { IAttacker } from "../../interfaces/IAttacker";
-import { AreaFactory } from "../Areas/AreaFactory";
 import { AbilityBase } from "./AbilityBase";
 
 export class AbilityMine extends AbilityBase {
 
-    protected executeAbility(attacker: IAttacker, stats: AbilityData): void {
-        attacker.scene.spawnAreaAt("mine", attacker.playerIndex || 0, attacker.x, attacker.y);
+    protected executeAbility(stats: AbilityData): void {
+        this.attacker.scene.spawnAreaAt("mine", this.attacker.playerIndex || 0, this.attacker.x, this.attacker.y);
     }
     
 }

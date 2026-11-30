@@ -3,7 +3,7 @@ import type { NeonVectorScene } from "../../scene/NeonVectorScene";
 import { AreaEntity } from "./AreaEntity";
 import { AREA_REGISTRY } from "../../data/AreaData";
 import type { EnemyEntity } from "../Enemies/EnemyEntity";
-import type { IAttacker } from "../../interfaces/IAttacker";
+import type { Attacker } from "../../interfaces/Attacker";
 import { Tethered } from "../../systems/stats/Debuffs";
 
 export class AreaTetherEntity extends AreaEntity {

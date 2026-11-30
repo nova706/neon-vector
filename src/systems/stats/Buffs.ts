@@ -1,4 +1,4 @@
-import type { IAttacker } from "../../interfaces/IAttacker";
+import type { Attacker } from "../../interfaces/Attacker";
 import type { StatusEffect } from "./Stats";
 
 export const SuperBubbleBuff: StatusEffect = {
@@ -30,7 +30,7 @@ export const Invisibility = (duration: number): StatusEffect => {
     }
 }
 
-export const Shielded = (shieldedBy: IAttacker): StatusEffect => {
+export const Shielded = (shieldedBy: Attacker): StatusEffect => {
     return {
         id: 'shielded',
         duration: 0.15,
@@ -39,18 +39,38 @@ export const Shielded = (shieldedBy: IAttacker): StatusEffect => {
     };
 }
 
+export const PlayerCountModifier = (playerCount: number): StatusEffect => {
+    const scale = 1 + Math.max(0, playerCount - 1) * 0.15;
+
+    return {
+        id: 'boss_player_modifier',
+        duration: Infinity,
+        modifiers: [
+            { stat: 'maxHealth', op: 'percentMult', value: scale },
+        ]
+    };
+}
+
 export const WaveModifier = (wave: number): StatusEffect => {
-    const scale = 1 + (wave - 1) * 0.055;
+    const healthScale = 1 + (wave - 1) * 0.055;
+    const moveSpeedScale = 1 + (wave - 1) * 0.018;
+    const damageScale = 1 + (wave - 1) * 0.055;
 
     return {
         id: 'wave_modifier',
         duration: Infinity,
         modifiers: [
-            { stat: 'maxHealth', op: 'percentMult', value: scale },
-            { stat: 'damageMultiplier', op: 'percentMult', value: Math.min(1 + scale * 0.12, 2.8)},
-            { stat: 'moveSpeed', op: 'percentMult', value: Math.min(1 + (wave - 1) * 0.018, 1.65)}
+            { stat: 'maxHealth', op: 'percentMult', value: healthScale },
+            { stat: 'damageMultiplier', op: 'percentMult', value: damageScale },
+            { stat: 'moveSpeed', op: 'percentMult', value: moveSpeedScale }
         ]
     };
+}
+
+export const Immune: StatusEffect = {
+    id: 'immune',
+    duration: Infinity,
+    traits: ['invulnerable']
 }
 
 export const HitIFrame: StatusEffect = {

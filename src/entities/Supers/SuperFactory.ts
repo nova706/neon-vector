@@ -1,4 +1,5 @@
 import type { SuperType } from "../../data/SuperData";
+import type { Attacker } from "../../interfaces/Attacker";
 import type { SuperBase } from "./SuperBase";
 import { SuperBubble } from "./SuperBubble";
 import { SuperNova } from "./SuperNova";
@@ -6,7 +7,8 @@ import { SuperTether } from "./SuperTether";
 import { SuperTotem } from "./SuperTotem";
 
 type Constructor = new (
-    type: SuperType) => SuperBase
+    type: SuperType,
+    attacker: Attacker) => SuperBase
 
 const REGISTRY: Record<SuperType, Constructor> = {
     bubble: SuperBubble,
@@ -16,9 +18,9 @@ const REGISTRY: Record<SuperType, Constructor> = {
 };
 
 export const SuperFactory = {
-    create(type: SuperType): SuperBase {
+    create(type: SuperType, attacker: Attacker): SuperBase {
         const EntityClass = REGISTRY[type];
         if (!EntityClass) throw new Error(`Super type ${type} not found`);
-        return new EntityClass(type);
+        return new EntityClass(type, attacker);
     }
 }

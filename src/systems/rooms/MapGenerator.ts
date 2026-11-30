@@ -2,61 +2,128 @@ import Phaser from "phaser";
 import type { PortSlot, RoomEncounterConfig, RoomLayout, RunRoomNode } from "../../interfaces/RoomInterfaces";
 import { PORT_GRID_DELTA, PORT_OPPOSITES } from "./PortHelper";
 
-export function generateMap(
-    layouts: RoomLayout[],
-    encounters: RoomEncounterConfig[],
-    roomCount: number,
-    playerCount: number
-): RunRoomNode[] {
-    const validLayouts = layouts.filter((l) => (l.minPlayers ?? 1) <= playerCount);
-    const validEncounters = encounters.filter((e) => !e.isSplitCoop || playerCount >= 2);
+interface ConnectionCandidate {
+    exitPort: PortSlot;
+    entryPort: PortSlot;
+    pairedExit?: PortSlot;
+    pairedEntry?: PortSlot;
+    nextLayout: RoomLayout;
+    nextX: number;
+    nextY: number;
+}
 
-    const nodes: RunRoomNode[] = [];
-    const occupiedCoords = new Set<string>();
-    let gridX = 0;
-    let gridY = 0;
+export class RunMapGenerator {
+    public readonly nodes: RunRoomNode[] = [];
+    private readonly occupiedCoords = new Set<string>();
+    private readonly validLayouts: RoomLayout[];
+    private readonly waveEncounters: RoomEncounterConfig[];
+    private readonly bossEncounters: RoomEncounterConfig[];
+    private recentBossIds: string[] = [];
 
-    // Start in a non-split hub room
-    let currentLayout = validLayouts.find((l) => l.id === "hub_crossroads" && !l.isSplit) ?? validLayouts[0];
+    constructor(
+        layouts: RoomLayout[],
+        encounters: RoomEncounterConfig[],
+        private readonly playerCount: number
+    ) {
+        // Automatically includes `split_dual_chambers` when playerCount >= 2 (via minPlayers: 2)
+        this.validLayouts = layouts.filter((l) => (l.minPlayers ?? 1) <= playerCount);
 
-    for (let i = 0; i < roomCount; i++) {
-        occupiedCoords.add(`${gridX},${gridY}`);
-        const isLastRoom = i === roomCount - 1;
+        this.waveEncounters = encounters.filter((e) => !e.bossType);
+        this.bossEncounters = encounters.filter((e) => Boolean(e.bossType));
+    }
 
-        // Match encounter type to whether the chosen layout is split
-        const matchingEncounters = validEncounters.filter((e) => Boolean(e.isSplitCoop) === Boolean(currentLayout.isSplit));
-        const encounter = isLastRoom
-            ? matchingEncounters[matchingEncounters.length - 1]
-            : Phaser.Utils.Array.GetRandom(matchingEncounters);
+    /** Creates the starting room (index 0) */
+    public createInitialRoom(): RunRoomNode {
+        const startLayout =
+            this.validLayouts.find((l) => l.id === "hub_crossroads" && !l.isSplit) ??
+            this.validLayouts.find((l) => !l.isSplit) ??
+            this.validLayouts[0];
 
-        nodes.push({ id: `room_${i}`, gridX, gridY, layout: currentLayout, encounter, connections: {} });
-        if (isLastRoom) break;
+        const startNode: RunRoomNode = {
+            id: "room_0",
+            gridX: 0,
+            gridY: 0,
+            layout: startLayout,
+            encounter: this.pickEncounter(false),
+            connections: {},
+        };
 
-        const candidates: Array<{
-            exitPort: PortSlot;
-            entryPort: PortSlot;
-            pairedExit?: PortSlot;
-            pairedEntry?: PortSlot;
-            nextLayout: RoomLayout;
-            nextX: number;
-            nextY: number;
-        }> = [];
+        this.nodes.push(startNode);
+        this.occupiedCoords.add("0,0");
+        return startNode;
+    }
+
+    /** Called when the current room is cleared to generate & connect the next room */
+    public generateNextRoom(): RunRoomNode {
+        const prevIndex = this.nodes.length - 1;
+        const prevNode = this.nodes[prevIndex];
+        const nextIndex = this.nodes.length;
+
+        // Alternate pacing: 0 = Waves, 1 = Boss, 2 = Waves, 3 = Boss...
+        const isBossRoom = nextIndex % 2 === 1 && this.bossEncounters.length > 0;
+
+        // Keep boss fights in unified arenas; allow split rooms on wave rooms in 2+ player co-op
+        const candidateLayouts = isBossRoom
+            ? this.validLayouts.filter((l) => !l.isSplit)
+            : this.validLayouts;
+
+        const candidates = this.findValidConnections(prevNode, candidateLayouts);
+
+        if (candidates.length === 0) {
+            throw new Error(`RunMapGenerator boxed in at room_${prevIndex} (${prevNode.layout.id}).`);
+        }
+
+        const chosen = Phaser.Utils.Array.GetRandom(candidates);
+        const encounter = this.pickEncounter(isBossRoom);
+
+        const nextNode: RunRoomNode = {
+            id: `room_${nextIndex}`,
+            gridX: chosen.nextX,
+            gridY: chosen.nextY,
+            layout: chosen.nextLayout,
+            encounter,
+            connections: {},
+        };
+
+        prevNode.connections[chosen.exitPort] = {
+            targetRoomIndex: nextIndex,
+            targetPort: chosen.entryPort,
+            pairedExitPort: chosen.pairedExit,
+            pairedTargetPort: chosen.pairedEntry,
+        };
+
+        if (chosen.pairedExit && chosen.pairedEntry) {
+            prevNode.connections[chosen.pairedExit] = {
+                targetRoomIndex: nextIndex,
+                targetPort: chosen.pairedEntry,
+                pairedExitPort: chosen.exitPort,
+                pairedTargetPort: chosen.entryPort,
+            };
+        }
+
+        this.nodes.push(nextNode);
+        this.occupiedCoords.add(`${chosen.nextX},${chosen.nextY}`);
+        return nextNode;
+    }
+
+    private findValidConnections(fromNode: RunRoomNode, layoutPool: RoomLayout[]): ConnectionCandidate[] {
+        const candidates: ConnectionCandidate[] = [];
+        const currentLayout = fromNode.layout;
 
         for (const exitPort of currentLayout.ports) {
             const delta = PORT_GRID_DELTA[exitPort];
-            const nextX = gridX + delta.dx;
-            const nextY = gridY + delta.dy;
-            if (occupiedCoords.has(`${nextX},${nextY}`)) continue;
+            const nextX = fromNode.gridX + delta.dx;
+            const nextY = fromNode.gridY + delta.dy;
+            if (this.occupiedCoords.has(`${nextX},${nextY}`)) continue;
 
             const requiredEntry = PORT_OPPOSITES[exitPort];
 
-            for (const candidateLayout of validLayouts) {
+            for (const candidateLayout of layoutPool) {
                 if (!candidateLayout.ports.includes(requiredEntry)) continue;
 
                 const involvesSplit = Boolean(currentLayout.isSplit || candidateLayout.isSplit);
 
                 if (involvesSplit) {
-                    // Split rooms require BOTH North or BOTH South ports to connect
                     const isNorth = exitPort === "N1" || exitPort === "N2";
                     const isSouth = exitPort === "S1" || exitPort === "S2";
                     if (!isNorth && !isSouth) continue;
@@ -95,32 +162,21 @@ export function generateMap(
             }
         }
 
-        if (candidates.length === 0) {
-            throw new Error(`RunMap generator hit a dead end at room ${i} (${currentLayout.id}).`);
-        }
-
-        const chosen = Phaser.Utils.Array.GetRandom(candidates);
-        nodes[i].connections[chosen.exitPort] = {
-            targetRoomIndex: i + 1,
-            targetPort: chosen.entryPort,
-            pairedExitPort: chosen.pairedExit,
-            pairedTargetPort: chosen.pairedEntry,
-        };
-
-        // Link the paired port to the same connection so both triggers recognize it
-        if (chosen.pairedExit && chosen.pairedEntry) {
-            nodes[i].connections[chosen.pairedExit] = {
-                targetRoomIndex: i + 1,
-                targetPort: chosen.pairedEntry,
-                pairedExitPort: chosen.exitPort,
-                pairedTargetPort: chosen.entryPort,
-            };
-        }
-
-        currentLayout = chosen.nextLayout;
-        gridX = chosen.nextX;
-        gridY = chosen.nextY;
+        return candidates;
     }
 
-    return nodes;
+    private pickEncounter(isBossRoom: boolean): RoomEncounterConfig {
+        if (isBossRoom) {
+            let pool = this.bossEncounters.filter((b) => !this.recentBossIds.includes(b.id));
+            if (pool.length === 0) {
+                this.recentBossIds = [];
+                pool = this.bossEncounters;
+            }
+            const picked = Phaser.Utils.Array.GetRandom(pool);
+            this.recentBossIds.push(picked.id);
+            return picked;
+        }
+
+        return Phaser.Utils.Array.GetRandom(this.waveEncounters);
+    }
 }

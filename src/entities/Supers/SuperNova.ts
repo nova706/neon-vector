@@ -1,5 +1,4 @@
 import type { SuperData } from "../../data/SuperData";
-import type { IAttacker } from "../../interfaces/IAttacker";
 import { SuperBase } from "./SuperBase";
 
 export class SuperNova extends SuperBase {
@@ -9,10 +8,10 @@ export class SuperNova extends SuperBase {
     knockback: number = 460;
     color: number = 0xfff3a1;
 
-    protected executeSuper(attacker: IAttacker, stats: SuperData): void {
-        attacker.scene.damageEnemiesNear(attacker.x, attacker.y, this.radius, this.damage, this.knockback, attacker);
-        attacker.scene.effectsManager.addExpandingRing(attacker.x, attacker.y, this.radius, this.color, 0.38);
-        attacker.scene.effectsManager.emitParticles(attacker.x, attacker.y, this.color, 20);
+    protected executeSuper(stats: SuperData): void {
+        this.attacker.scene.damageEnemiesNear(this.attacker.x, this.attacker.y, this.radius, this.damage, this.knockback, this.attacker);
+        this.attacker.scene.effectsManager.addExpandingRing(this.attacker.x, this.attacker.y, this.radius, this.color, 0.38);
+        this.attacker.scene.effectsManager.emitParticles(this.attacker.x, this.attacker.y, this.color, 20);
     }
 
 }

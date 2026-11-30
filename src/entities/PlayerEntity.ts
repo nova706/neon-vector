@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import type { PlayerCommand, PlayerData, PlayerLoadout } from "../types";
 import type { NeonVectorScene } from "../scene/NeonVectorScene";
-import type { IAttacker } from "../interfaces/IAttacker";
+import type { Attacker } from "../interfaces/Attacker";
 import type { WeaponBase } from "./Weapons/WeaponBase";
 import { WeaponFactory } from "./Weapons/WeaponFactory";
 import type { AbilityBase } from "./Abilities/AbilityBase";
@@ -13,8 +13,8 @@ import { devState, IS_TEST_MODE } from "../data/DevData";
 import { REVIVE_CONFIG } from "../data/PlayerData";
 import { HitIFrame } from "../systems/stats/Buffs";
 
-export class PlayerEntity extends Phaser.GameObjects.Container implements IAttacker {
-    private static readonly MAX_SPEED = 300;
+export class PlayerEntity extends Phaser.GameObjects.Container implements Attacker {
+    private static readonly MAX_SPEED = 900;
 
     readonly id: string = Phaser.Math.RND.uuid();
 
@@ -45,6 +45,9 @@ export class PlayerEntity extends Phaser.GameObjects.Container implements IAttac
     private currentSuper: SuperBase;
     private healthRegenDelay = 0;
 
+    private knockbackVx = 0;
+    private knockbackVy = 0;
+
     get abilityChargePercent(): number {
         return this.currentAbility.chargePercent;
     }
@@ -67,8 +70,8 @@ export class PlayerEntity extends Phaser.GameObjects.Container implements IAttac
         this.playerIndex = playerData.index;
 
         this.currentWeapon = WeaponFactory.create(this.loadout.weapon, this);
-        this.currentAbility = AbilityFactory.create(this.loadout.minor);
-        this.currentSuper = SuperFactory.create(this.loadout.super);
+        this.currentAbility = AbilityFactory.create(this.loadout.minor, this);
+        this.currentSuper = SuperFactory.create(this.loadout.super, this);
 
         this.stats = new StatComponent({
             maxHealth: 220,
@@ -78,7 +81,7 @@ export class PlayerEntity extends Phaser.GameObjects.Container implements IAttac
             damageTakenMultiplier: 1,
             moveSpeed: 250,
             damageMultiplier: 1.0,
-            attackRateMultiplier: 1.0,
+            attackSpeedMultiplier: 1.0,
             superCooldownMultiplier: 1.0,
             abilityCooldownMultiplier: 1.0
         });
@@ -89,7 +92,7 @@ export class PlayerEntity extends Phaser.GameObjects.Container implements IAttac
         this.add(this.graphic);
         scene.add.existing(this);
         scene.physics.add.existing(this);
-        this.body.setCircle(14);
+        this.body.setCircle(this.radius, -this.radius, -this.radius);
         this.body.setCollideWorldBounds(true);
         this.body.setBounce(0.25);
         this.body.setDamping(true);
@@ -111,11 +114,11 @@ export class PlayerEntity extends Phaser.GameObjects.Container implements IAttac
             this.currentWeapon = WeaponFactory.create(loadout.weapon, this);
         }
         if (loadout.minor !== this.loadout.minor) {
-            this.currentAbility = AbilityFactory.create(loadout.minor);
+            this.currentAbility = AbilityFactory.create(loadout.minor, this);
             this.minorCooldown = this.currentAbility.resetCharge();
         }
         if (loadout.super !== this.loadout.super) {
-            this.currentSuper = SuperFactory.create(loadout.super);
+            this.currentSuper = SuperFactory.create(loadout.super, this);
             this.superCooldown = this.currentSuper.resetCharge();
         }
         this.loadout = { ...loadout };
@@ -126,8 +129,16 @@ export class PlayerEntity extends Phaser.GameObjects.Container implements IAttac
 
         this.stats.update(delta, this);
 
-        this.minorCooldown = this.currentAbility.update(this, delta);
-        this.superCooldown = this.currentSuper.update(this, delta);
+        const decay = Math.exp(-12 * delta);
+        this.knockbackVx *= decay;
+        this.knockbackVy *= decay;
+        if (Math.hypot(this.knockbackVx, this.knockbackVy) < 4) {
+            this.knockbackVx = 0;
+            this.knockbackVy = 0;
+        }
+
+        this.minorCooldown = this.currentAbility.update(delta);
+        this.superCooldown = this.currentSuper.update(delta);
 
         const maxHealth = this.stats.getStat("maxHealth");
         if (this.healthRegenDelay > 0) {
@@ -137,8 +148,8 @@ export class PlayerEntity extends Phaser.GameObjects.Container implements IAttac
             this.currentHealth = Math.min(maxHealth, this.currentHealth + regenRate * delta);
         }
 
-        if (this.command.useSuper) this.currentSuper.useSuper(this);
-        if (this.command.useMinor) this.currentAbility.useAbility(this);
+        if (this.command.useSuper) this.currentSuper.useSuper();
+        if (this.command.useMinor) this.currentAbility.useAbility();
 
         // Decrease weapon timers safely
         if (this.currentWeapon.cooldownTimer > 0) {
@@ -159,13 +170,21 @@ export class PlayerEntity extends Phaser.GameObjects.Container implements IAttac
     }
 
     fixedUpdate(): void {
-        if (!this.alive || !this.body) return;
+        if (!this.body) return;
+
+        if (!this.alive) {
+            this.body.setVelocity(0, 0);
+            return;
+        }
+
         const length = Math.hypot(this.command.moveX, this.command.moveY);
         const scale = length > 1 ? 1 / length : 1;
 
-        // Move speed now dynamically scales with slows, haste buffs, etc.
-        const speed = this.stats.getStat('moveSpeed');
-        this.body.setVelocity(this.command.moveX * scale * speed, this.command.moveY * scale * speed);
+        const speed = this.stats.getStat("moveSpeed");
+        const moveVx = this.command.moveX * scale * speed;
+        const moveVy = this.command.moveY * scale * speed;
+
+        this.body.setVelocity(moveVx + this.knockbackVx, moveVy + this.knockbackVy);
     }
 
     public updateDowned(delta: number, livingPlayers: PlayerEntity[]): void {
@@ -196,7 +215,7 @@ export class PlayerEntity extends Phaser.GameObjects.Container implements IAttac
         this.draw();
     }
 
-    takeDamage(amount: number, source?: IAttacker): void {
+    takeDamage(amount: number, source?: Attacker, knockback: number = 0, isCrit: boolean = false): void {
         if (!this.alive) return;
 
         if (this.stats.hasTag('invulnerable')) {
@@ -205,24 +224,44 @@ export class PlayerEntity extends Phaser.GameObjects.Container implements IAttac
         }
 
         const finalDamage = amount * this.stats.getStat('damageTakenMultiplier');
-        if (finalDamage <= 0) return;
+        if (finalDamage > 0) {
+            this.healthRegenDelay = this.stats.getStat('healthRegenDelay');
 
-        this.healthRegenDelay = this.stats.getStat('healthRegenDelay');
+            const shieldDamage = Math.min(this.currentOvershield, finalDamage);
+            this.currentOvershield -= shieldDamage;
 
-        const shieldDamage = Math.min(this.currentOvershield, finalDamage);
-        this.currentOvershield -= shieldDamage;
+            let minHealth = 0;
+            if (IS_TEST_MODE && devState.godMode) {
+                minHealth = 1;
+            }
 
-        let minHealth = 0;
-        if (IS_TEST_MODE && devState.godMode) {
-            minHealth = 1;
+            this.currentHealth = Math.max(minHealth, this.currentHealth - (finalDamage - shieldDamage));
+
+            this.scene.effectsManager.emitParticles(this.x, this.y, 0xff426b, 8);
         }
 
-        this.currentHealth = Math.max(minHealth, this.currentHealth - (finalDamage - shieldDamage));
-
-        this.scene.effectsManager.emitParticles(this.x, this.y, 0xff426b, 8);
+        if (knockback > 0) {
+            const angle = source ? Phaser.Math.Angle.Between(source.x, source.y, this.x, this.y) : 0;
+            this.applyKnockback(angle, knockback);
+        }
 
         if (this.currentHealth <= 0) this.handleDeath();
     }
+
+    applyKnockback(angle: number, force: number): void {
+        if (force <= 0 || !this.body || !this.alive) return;
+
+        this.knockbackVx += Math.cos(angle) * force;
+        this.knockbackVy += Math.sin(angle) * force;
+
+        // Clamp max knockback burst so multiple hits never launch the player out of bounds
+        const mag = Math.hypot(this.knockbackVx, this.knockbackVy);
+        if (mag > 650) {
+            this.knockbackVx = (this.knockbackVx / mag) * 650;
+            this.knockbackVy = (this.knockbackVy / mag) * 650;
+        }
+    }
+
 
     handleDeath(): void {
         if (!this.alive) return;

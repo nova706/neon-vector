@@ -1,5 +1,5 @@
 import { PRECISION_CONFIG, WEAPON_STATS, type WeaponStats } from "../../data/WeaponData";
-import type { IAttacker } from "../../interfaces/IAttacker";
+import type { Attacker } from "../../interfaces/Attacker";
 import type { PlayerLoadout, WeaponHitResult } from "../../types";
 
 export abstract class WeaponBase {
@@ -10,7 +10,7 @@ export abstract class WeaponBase {
 
     constructor(
         protected readonly weaponKey: PlayerLoadout["weapon"],
-        protected readonly attacker: IAttacker) {
+        protected readonly attacker: Attacker) {
         this.stats = WEAPON_STATS[this.weaponKey];
     }
 
