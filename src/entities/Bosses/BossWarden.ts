@@ -4,6 +4,7 @@ import type { NeonVectorScene } from "../../scene/NeonVectorScene";
 import { BossBase } from "./BossBase";
 import type { EnemyAttack } from "../../data/EnemyData";
 import type { PlayerEntity } from "../PlayerEntity";
+import { PhysicsCast } from "../../utils/PhysicsCast";
 
 type WardenAttack = "chase" | "dash_telegraph" | "dashing" | "slam_telegraph";
 
@@ -12,6 +13,9 @@ export class BossWarden extends BossBase {
     private attackState: WardenAttack = "chase";
     private attackTimer = 0;
     private dashAngle = 0;
+    private dashEndX = 0;
+    private dashEndY = 0;
+    private dashTravelDist = 0;
     private dashSpeed = 700;
 
     private dashAttack: EnemyAttack;
@@ -43,9 +47,22 @@ export class BossWarden extends BossBase {
                 this.attackState = "slam_telegraph";
                 this.attackTimer = this.slamAttack.chargeTime!;
             } else {
+                this.dashAngle = this.attackAngle;
+                const dashCast = PhysicsCast.raycast({
+                    x: this.x,
+                    y: this.y,
+                    angle: this.dashAngle,
+                    range: this.dashAttack.range,
+                    radius: this.radius,
+                    blockers: this.scene.mapController.wallGroup,
+                });
+
+                this.dashEndX = dashCast.endX;
+                this.dashEndY = dashCast.endY;
+                this.dashTravelDist = dashCast.distance;
+
                 this.attackState = "dash_telegraph";
                 this.attackTimer = this.dashAttack.chargeTime!;
-                this.dashAngle = this.attackAngle;
             }
             return;
         }
@@ -53,25 +70,28 @@ export class BossWarden extends BossBase {
         this.attackTimer -= delta;
 
         if (this.attackState === "dash_telegraph") {
-            const dashDist = this.dashAttack.range;
-            const endX = this.x + Math.cos(this.dashAngle) * dashDist;
-            const endY = this.y + Math.sin(this.dashAngle) * dashDist;
-
             this.telegraphGraphics.clear();
-            // Wide translucent lane matching boss hitbox diameter
+            // Wide translucent lane matching boss hitbox diameter, clipped at wall
             this.telegraphGraphics.lineStyle(this.radius * 2, this.color, 0.14);
-            this.telegraphGraphics.lineBetween(this.x, this.y, endX, endY);
+            this.telegraphGraphics.lineBetween(this.x, this.y, this.dashEndX, this.dashEndY);
             // Crisp center aim vector
             this.telegraphGraphics.lineStyle(3, this.color, 0.75);
-            this.telegraphGraphics.lineBetween(this.x, this.y, endX, endY);
+            this.telegraphGraphics.lineBetween(this.x, this.y, this.dashEndX, this.dashEndY);
 
             if (this.attackTimer <= 0) {
                 this.telegraphGraphics.clear();
+                if (this.dashTravelDist <= 1) {
+                    this.attackState = "chase";
+                    this.resetAttackCooldown(this.dashAttack);
+                    return;
+                }
                 this.attackState = "dashing";
-                this.attackTimer = dashDist / this.dashSpeed;
+                this.attackTimer = this.dashTravelDist / this.dashSpeed;
             }
         } else if (this.attackState === "dashing") {
-            if (this.attackTimer <= 0) {
+            const hitWall = !this.body.blocked.none;
+            if (this.attackTimer <= 0 || hitWall) {
+                this.body.setVelocity(0, 0);
                 this.body.setMaxVelocity(this.maxSpeed, this.maxSpeed);
                 this.attackState = "chase";
                 this.resetAttackCooldown(this.dashAttack);
@@ -116,6 +136,7 @@ export class BossWarden extends BossBase {
         this.body.setMaxVelocity(this.maxSpeed, this.maxSpeed);
         this.attackState = "chase";
         this.attackTimer = 0;
+        this.dashTravelDist = 0;
     }
 
     public override onTouchPlayer(player: PlayerEntity): void {

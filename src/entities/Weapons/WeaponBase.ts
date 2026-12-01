@@ -84,46 +84,4 @@ export abstract class WeaponBase {
             this.precisionStreak
         );
     }
-
-    protected getBeamHits(dx: number, dy: number, range: number): WeaponHitResult[] {
-
-        const beamHalfWidth = 18;
-
-        const hits: WeaponHitResult[] = this.attacker.scene.getEnemies()
-            .filter((enemy) => enemy.alive)
-            .map((enemy) => {
-                const enemyRadius = enemy.radius ?? 0;
-                const rx = enemy.x - this.attacker.x;
-                const ry = enemy.y - this.attacker.y;
-
-                return {
-                    enemy,
-                    enemyRadius,
-                    along: rx * dx + ry * dy,
-                    across: Math.abs(rx * dy - ry * dx),
-                };
-            })
-            .filter(({ along, across, enemyRadius }) => {
-                const hitWidth = beamHalfWidth + enemyRadius;
-                if (across > hitWidth || along < -enemyRadius || along > range + enemyRadius) {
-                    return false;
-                }
-                if (along < 0) {
-                    return (along * along + across * across) <= (hitWidth * hitWidth);
-                }
-                if (along > range) {
-                    const pastEnd = along - range;
-                    return (pastEnd * pastEnd + across * across) <= (hitWidth * hitWidth);
-                }
-                return true;
-            })
-            .sort((a, b) => a.along - b.along)
-            .map(({ enemy, across, enemyRadius }) => ({
-                enemy,
-                // Dead-center alignment check (scales slightly for large bosses/tanks)
-                isPrecision: across <= Math.max(PRECISION_CONFIG.radiusBuffer, enemyRadius * 0.3),
-            }));
-
-        return hits;
-    }
 }

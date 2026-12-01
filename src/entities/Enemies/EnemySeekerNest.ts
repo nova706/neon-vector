@@ -26,6 +26,7 @@ export class EnemySeekerNest extends EnemyEntity {
                     
         super(scene, x, y, "seeker_nest", wave, playerCount);
         this.body.setImmovable(true);
+        this.body.pushable = false;
         this.currentTriggerRange = this.getAttackByKey("trigger").range;
     }
 

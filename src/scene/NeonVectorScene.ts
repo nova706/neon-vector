@@ -93,9 +93,6 @@ export class NeonVectorScene extends Phaser.Scene {
         this.objectiveManager = new ObjectiveManager(this);
         this.mapController = new MapController(this, this.objectiveManager);
 
-        this.physics.add.collider(this.playerGroup, this.mapController.wallGroup);
-        this.physics.add.collider(this.enemyGroup, this.mapController.wallGroup);
-
         this.physics.add.collider(
             this.playerGroup,
             this.enemyGroup,
@@ -123,6 +120,9 @@ export class NeonVectorScene extends Phaser.Scene {
                 return true;
             }
         );
+
+        this.physics.add.collider(this.playerGroup, this.mapController.wallGroup);
+        this.physics.add.collider(this.enemyGroup, this.mapController.wallGroup);
 
         this.events.on("player-died", this.onPlayerDied, this);
 

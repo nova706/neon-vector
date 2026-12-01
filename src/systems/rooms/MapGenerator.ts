@@ -63,9 +63,13 @@ export class RunMapGenerator {
         const isBossRoom = nextIndex % 2 === 1 && this.bossEncounters.length > 0;
 
         // Keep boss fights in unified arenas; allow split rooms on wave rooms in 2+ player co-op
-        const candidateLayouts = isBossRoom
+        const baseLayouts = isBossRoom
             ? this.validLayouts.filter((l) => !l.isSplit)
             : this.validLayouts;
+
+        // Exclude the layout we are currently leaving so back-to-back rooms never repeat
+        const nonDuplicateLayouts = baseLayouts.filter((l) => l.id !== prevNode.layout.id);
+        const candidateLayouts = nonDuplicateLayouts.length > 0 ? nonDuplicateLayouts : baseLayouts;
 
         const candidates = this.findValidConnections(prevNode, candidateLayouts);
 

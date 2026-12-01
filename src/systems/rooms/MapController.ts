@@ -51,6 +51,7 @@ export class MapController {
         this.generator = new RunMapGenerator(layouts, allEncounters, playerCount);
 
         const startNode = this.generator.createInitialRoom();
+        this.generator.generateNextRoom(); // Pre-generate Room 1 so Room 0 knows its exit port(s)
         this.enterRoom(startNode, true);
     }
 
@@ -62,17 +63,9 @@ export class MapController {
     }
 
     public onRoomCleared(): void {
-        // Generate the next non-overlapping room on demand when the current room finishes
-        if (this.currentRoomIndex === this.generator.nodes.length - 1) {
-            this.generator.generateNextRoom();
-        }
-
-        // Unlock the exit airlocks that now point to the newly generated room
-        const node = this.activeRoom.node;
+        // Unlock only the exit airlock(s) spawned for this room
         for (const airlock of this.airlocks) {
-            if (node.connections[airlock.slot]) {
-                airlock.setLocked(false);
-            }
+            airlock.setLocked(false);
         }
     }
 
@@ -187,6 +180,12 @@ export class MapController {
 
         this.currentRoomIndex = connection.targetRoomIndex;
         const nextNode = this.generator.nodes[this.currentRoomIndex];
+
+        // Ensure the room AFTER nextNode is generated so nextNode knows its exit port(s)
+        if (this.currentRoomIndex === this.generator.nodes.length - 1) {
+            this.generator.generateNextRoom();
+        }
+
         const nextOrigin = {
             x: nextNode.gridX * this.scene.scale.width,
             y: nextNode.gridY * this.scene.scale.height,
@@ -214,9 +213,10 @@ export class MapController {
     private spawnRoomAirlocks(node: RunRoomNode, roomX: number, roomY: number): void {
         this.clearAirlocks();
 
-        // Spawn triggers for all ports except the one we just entered from,
-        // OR spawn all ports and only unlock the connected exit port(s) on clear
         for (const slot of node.layout.ports) {
+            // Only render airlocks that actually connect forward to the next room
+            if (!node.connections[slot]) continue;
+
             const localRect = getLocalPortRect(slot, ROOM_WIDTH, ROOM_HEIGHT);
             const worldRect: Rect = {
                 x: roomX + localRect.x,

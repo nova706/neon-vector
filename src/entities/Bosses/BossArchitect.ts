@@ -5,6 +5,7 @@ import { BossBase } from "./BossBase";
 import type { EnemyAttack } from "../../data/EnemyData";
 import { getWalkablePoint } from "../../systems/rooms/RoomGeometry";
 import { ROOM_WIDTH } from "../../boot/phaserConfig";
+import { PhysicsCast } from "../../utils/PhysicsCast";
 
 type ArchitectAttack = "idle" | "meteor_storm" | "beam_telegraph" | "beam_firing";
 
@@ -67,15 +68,14 @@ export class BossArchitect extends BossBase {
         if (this.attackState === "meteor_storm") {
             this.updateMeteorStorm(delta);
         } else if (this.attackState === "beam_telegraph") {
-            this.renderBeamLines(false);
+            this.updateBeams(false, delta);
             if (this.attackTimer <= 0) {
                 this.attackState = "beam_firing";
                 this.attackTimer = this.lasersAttack.duration!;
             }
         } else if (this.attackState === "beam_firing") {
             this.beamAngle += delta * this.laserSpeed * this.beamDirection;
-            this.renderBeamLines(true);
-            this.checkBeamHits(delta);
+            this.updateBeams(true, delta);
             if (this.attackTimer <= 0) {
                 this.finishAttack(this.lasersAttack);
             }
@@ -171,40 +171,38 @@ export class BossArchitect extends BossBase {
         this.beamAngle = this.attackAngle + Math.PI / 4;
     }
 
-    private renderBeamLines(active: boolean): void {
+    private updateBeams(active: boolean, delta: number): void {
         this.telegraphGraphics.clear();
-        const beamLength = 900;
-        this.telegraphGraphics.lineStyle(active ? 14 : 2, active ? 0xff4d6d : this.color, active ? 0.85 : 0.45);
 
-        for (let i = 0; i < 4; i++) {
-            const a = this.beamAngle + (i * Math.PI) / 2;
-            this.telegraphGraphics.lineBetween(
-                this.x,
-                this.y,
-                this.x + Math.cos(a) * beamLength,
-                this.y + Math.sin(a) * beamLength
-            );
-        }
-    }
-
-    private checkBeamHits(delta: number): void {
         const beamLength = 900;
+        const beamHalfWidth = 7; // Matches 14px line width
+        const wallGroup = this.scene.mapController.wallGroup;
+        const players = active ? this.scene.getPlayers() : undefined;
         const finalDamage = this.lasersAttack.damage * this.stats.getStat("damageMultiplier");
 
-        for (const player of this.scene.getPlayers()) {
-            if (!player.alive) continue;
-            const rx = player.x - this.x;
-            const ry = player.y - this.y;
+        this.telegraphGraphics.lineStyle(
+            active ? beamHalfWidth * 2 : 2,
+            active ? 0xff4d6d : this.color,
+            active ? 0.85 : 0.45
+        );
 
-            for (let i = 0; i < 4; i++) {
-                const a = this.beamAngle + (i * Math.PI) / 2;
-                const dx = Math.cos(a);
-                const dy = Math.sin(a);
-                const along = rx * dx + ry * dy;
-                const across = Math.abs(rx * dy - ry * dx);
+        for (let i = 0; i < 4; i++) {
+            const angle = this.beamAngle + (i * Math.PI) / 2;
+            const cast = PhysicsCast.raycast({
+                x: this.x,
+                y: this.y,
+                angle,
+                range: beamLength,
+                radius: active ? beamHalfWidth : 0,
+                targets: players,
+                blockers: wallGroup,
+            });
 
-                if (along > 0 && along < beamLength && across <= 18) {
-                    player.takeDamage(finalDamage * delta, this);
+            this.telegraphGraphics.lineBetween(this.x, this.y, cast.endX, cast.endY);
+
+            if (active) {
+                for (const hit of cast.hits) {
+                    hit.target.takeDamage(finalDamage * delta, this);
                 }
             }
         }

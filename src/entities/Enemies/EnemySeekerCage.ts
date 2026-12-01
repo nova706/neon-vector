@@ -28,6 +28,7 @@ export class EnemySeekerCage extends EnemyEntity {
         this.anchorX = x;
         this.anchorY = y;
         this.body.setImmovable(true);
+        this.body.pushable = false;
     }
 
     public bindToPlayer(player: PlayerEntity): void {

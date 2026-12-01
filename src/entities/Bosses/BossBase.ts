@@ -43,6 +43,7 @@ export abstract class BossBase extends EnemyEntity {
         this.orderedPhases = [...config.phases].sort((a, b) => b.hpThreshold - a.hpThreshold);
         this.attackCooldown = 1.8;
         this.body.setImmovable(true);
+        this.body.pushable = false;
 
         this.telegraphGraphics = scene.add.graphics().setDepth(5);
     }

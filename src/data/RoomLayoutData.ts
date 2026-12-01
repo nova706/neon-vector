@@ -107,5 +107,66 @@ export function createRoomLayouts(width: number, height: number): RoomLayout[] {
                 { x: width * 0.64, y: height * 0.55, width: width * 0.2, height: height * 0.45 - pad },
             ],
         },
+        {
+            id: "four_pillars_arena",
+            // Open arena with 4 symmetrical square pillars carved out for cover
+            ports: ["N1", "N2", "S1", "S2", "W", "E"],
+            walkable: [
+                // Outer perimeter ring (top, bottom, left, right)
+                { x: pad, y: pad, width: width - pad * 2, height: height * 0.22 },
+                { x: pad, y: height * 0.78 - pad, width: width - pad * 2, height: height * 0.22 },
+                { x: pad, y: pad, width: width * 0.22, height: height - pad * 2 },
+                { x: width * 0.78 - pad, y: pad, width: width * 0.22, height: height - pad * 2 },
+                // Central cross lanes between the 4 pillars
+                { x: width * 0.36, y: pad, width: width * 0.28, height: height - pad * 2 },
+                { x: pad, y: height * 0.38, width: width - pad * 2, height: height * 0.24 },
+            ],
+        },
+        {
+            id: "ew_narrow_corridor",
+            // Tight East-West gunfight tunnel with two small mid-lane alcoves
+            ports: ["W", "E"],
+            walkable: [
+                { x: pad, y: height * 0.38, width: width - pad * 2, height: height * 0.24 },
+                { x: width * 0.32, y: height * 0.26, width: width * 0.14, height: height * 0.48 },
+                { x: width * 0.54, y: height * 0.26, width: width * 0.14, height: height * 0.48 },
+            ],
+        },
+        {
+            id: "ew_wide_boulevard",
+            // Broad East-West thoroughfare with North/South side exits
+            ports: ["W", "E", "N1", "S2"],
+            walkable: [
+                { x: pad, y: height * 0.22, width: width - pad * 2, height: height * 0.56 },
+                { x: width * 0.16, y: pad, width: width * 0.2, height: height * 0.3 },
+                { x: width * 0.64, y: height * 0.7 - pad, width: width * 0.2, height: height * 0.3 },
+            ],
+        },
+        {
+            id: "twin_chambers_hallway",
+            // Large West combat room linked by a tight central hallway to a smaller East room
+            ports: ["N1", "S1", "W", "E"],
+            walkable: [
+                // Large West chamber (connects W, N1, S1)
+                { x: pad, y: pad, width: width * 0.44, height: height - pad * 2 },
+                // Narrow central choke hallway
+                { x: width * 0.42, y: height * 0.4, width: width * 0.22, height: height * 0.2 },
+                // Smaller East chamber (connects E)
+                { x: width * 0.62, y: height * 0.22, width: width - pad - width * 0.62, height: height * 0.56 },
+            ],
+        },
+        {
+            id: "north_south_atrium_hall",
+            // Compact North staging vestibule + long vertical hallway into a wide South arena
+            ports: ["N1", "N2", "S1", "S2", "W", "E"],
+            walkable: [
+                // Small North vestibule (N1, N2)
+                { x: width * 0.16, y: pad, width: width * 0.68, height: height * 0.22 },
+                // Central vertical connector hall
+                { x: width * 0.4, y: height * 0.2, width: width * 0.2, height: height * 0.36 },
+                // Wide South arena (S1, S2, W, E)
+                { x: pad, y: height * 0.52, width: width - pad * 2, height: height * 0.48 - pad },
+            ],
+        },
     ];
 }

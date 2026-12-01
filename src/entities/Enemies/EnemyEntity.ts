@@ -6,6 +6,7 @@ import type { Attacker } from "../../interfaces/Attacker";
 import { StatComponent } from "../../systems/stats/StatComponent";
 import { PlayerCountModifier, WaveModifier } from "../../systems/stats/Buffs";
 import { devState, IS_TEST_MODE } from "../../data/DevData";
+import { PhysicsCast } from "../../utils/PhysicsCast";
 
 export abstract class EnemyEntity extends Phaser.GameObjects.Container implements Attacker {
     declare body: Phaser.Physics.Arcade.Body;
@@ -210,10 +211,9 @@ export abstract class EnemyEntity extends Phaser.GameObjects.Container implement
         const dirY = dy / distance;
 
         if (this.aiState === 'CHASE') {
-            this.body.setVelocity(dirX * speed, dirY * speed);
+            this.applyWallSlide(dirX, dirY, speed);
         } else if (this.aiState === 'RETREAT') {
-            const retreatSpeed = speed * 0.9;
-            this.body.setVelocity(-dirX * retreatSpeed, -dirY * retreatSpeed);
+            this.applyWallSlide(-dirX, -dirY, speed * 0.9);
         } else {
             // 'HOLD': Rapid coast to stop inside the sweet spot
             this.body.velocity.scale(0.8);
@@ -221,6 +221,54 @@ export abstract class EnemyEntity extends Phaser.GameObjects.Container implement
                 this.body.setVelocity(0, 0);
             }
         }
+    }
+
+    protected applyWallSlide(desiredX: number, desiredY: number, speed: number): void {
+        let vx = desiredX * speed;
+        let vy = desiredY * speed;
+
+        const b = this.body.blocked;
+
+        if ((b.left && vx < 0) || (b.right && vx > 0)) {
+            vx = 0;
+            const sign = Math.abs(vy) > 5 ? Math.sign(vy) : (Math.sign(this.body.velocity.y) || 1);
+            vy = sign * speed;
+        } else if ((b.up && vy < 0) || (b.down && vy > 0)) {
+            vy = 0;
+            const sign = Math.abs(vx) > 5 ? Math.sign(vx) : (Math.sign(this.body.velocity.x) || 1);
+            vx = sign * speed;
+        } else if (this.scene.mapController?.wallGroup) {
+            const lookAhead = this.radius + 18;
+            const angle = Math.atan2(desiredY, desiredX);
+            const probe = PhysicsCast.raycast({
+                x: this.x,
+                y: this.y,
+                angle,
+                range: lookAhead,
+                radius: this.radius,
+                blockers: this.scene.mapController.wallGroup,
+            });
+
+            if (probe.hitWall) {
+                // Pick left or right tangent based on current momentum so it never oscillates
+                const leftX = -desiredY;
+                const leftY = desiredX;
+                const dot = leftX * this.body.velocity.x + leftY * this.body.velocity.y;
+                const side = dot >= 0 ? 1 : -1;
+
+                const steerX = desiredX + leftX * side;
+                const steerY = desiredY + leftY * side;
+                const inv = 1 / Math.hypot(steerX, steerY);
+                vx = steerX * inv * speed;
+                vy = steerY * inv * speed;
+            }
+        }
+
+        // Smooth blend prevents 1-frame snap/jitter when entering or leaving a wall probe
+        this.body.setVelocity(
+            Phaser.Math.Linear(this.body.velocity.x, vx, 0.25),
+            Phaser.Math.Linear(this.body.velocity.y, vy, 0.25)
+        );
     }
 
     public onTouchPlayer(player: PlayerEntity): void {

@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import { EnemyEntity } from "./EnemyEntity";
+import { PhysicsCast } from "../../utils/PhysicsCast";
 
 export class EnemyRanger extends EnemyEntity {
     
@@ -24,7 +25,9 @@ export class EnemyRanger extends EnemyEntity {
 
         const attack = this.getAttackByKey("ranged_beam");
         const distance = Phaser.Math.Distance.Between(this.x, this.y, target.x, target.y);
-        if (distance > attack.range + 20) return;
+        const canSee = PhysicsCast.hasLineOfSight(this.x, this.y, target.x, target.y, this.scene.mapController.wallGroup);
+
+        if (distance > attack.range + 20 || !canSee) return;
 
         this.resetAttackCooldown(attack);
         this.scene.effectsManager.addProjectile(

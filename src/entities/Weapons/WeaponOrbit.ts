@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { WeaponBase } from "./WeaponBase";
 import type { WeaponHitResult } from "../../types";
+import { PhysicsCast } from "../../utils/PhysicsCast";
 
 export class WeaponOrbit extends WeaponBase {
 
@@ -44,18 +45,19 @@ export class WeaponOrbit extends WeaponBase {
         const baseDamage = (this.stats.burstDamage ?? this.stats.damage) * multiplier;
         const baseKnockback = this.stats.burstKnockback ?? this.stats.knockback;
 
-        const hits: WeaponHitResult[] = this.attacker.scene.getEnemies()
-            .filter((enemy) => enemy.alive)
-            .map((enemy) => {
-                const dist = Phaser.Math.Distance.Between(this.x, this.y, enemy.x, enemy.y);
-                return { enemy, dist };
-            })
-            .filter(({ enemy, dist }) => dist <= range + (enemy.radius ?? 0))
-            .map(({ enemy, dist }) => ({
-                enemy,
-                // Precision if the spinning blade itself is overlapping the enemy's radius
-                isPrecision: dist <= (enemy.radius ?? 0) + orbRadius,
-            }));
+        const castHits = PhysicsCast.overlapCircle({
+            x: this.x,
+            y: this.y,
+            range,
+            targets: this.attacker.scene.getEnemies(),
+            blockers: this.attacker.scene.mapController.wallGroup,
+        });
+
+        const hits: WeaponHitResult[] = castHits.map(({ target, distance }) => ({
+            enemy: target,
+            // distance already subtracts target.radius, so <= orbRadius means blade overlap
+            isPrecision: distance <= orbRadius,
+        }));
 
         const hadPrecision = hits.some((h) => h.isPrecision);
 
