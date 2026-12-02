@@ -3,12 +3,14 @@ import type { NeonVectorScene } from "../../scene/NeonVectorScene";
 import type { ObjectiveType } from "../../types";
 import { ObjectiveCapturePoints } from "./ObjectiveCapturePoints";
 import { ObjectiveCheckpoints } from "./ObjectiveCheckpoints";
+import { ObjectiveOrbDunk } from "./ObjectiveOrbDunk";
 
 type Constructor = new (scene: NeonVectorScene) => ObjectiveHandler
 
 const REGISTRY: Record<ObjectiveType, Constructor> = {
     capture: ObjectiveCapturePoints,
     checkpoints: ObjectiveCheckpoints,
+    orb_dunk: ObjectiveOrbDunk,
 };
 
 export const ObjectiveFactory = {

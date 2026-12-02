@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import type { NeonVectorScene } from "../../scene/NeonVectorScene";
 import { AreaEntity } from "./AreaEntity";
-import { AREA_REGISTRY } from "../../data/AreaData";
+import { type AreaType } from "../../data/AreaData";
 import type { ObjectiveMechanic } from "../../interfaces/ObjectiveMechanic";
 import { GameSignal } from "../../utils/GameSignal";
 
@@ -13,9 +13,10 @@ export class AreaCaptureEntity extends AreaEntity implements ObjectiveMechanic {
         scene: NeonVectorScene,
         x: number,
         y: number,
-        readonly owner: number,
+        kind: AreaType,
+        owner: number,
     ) {
-        super(scene, x, y, "capture", owner, AREA_REGISTRY.capture);
+        super(scene, x, y, kind, owner);
     }
 
     override onUpdateEffect(delta: number): void {

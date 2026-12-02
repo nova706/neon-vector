@@ -272,6 +272,7 @@ export class PlayerEntity extends Phaser.GameObjects.Container implements Attack
         this.superCooldown = this.currentSuper.resetCharge();
         this.command = { ...this.command, moveX: 0, moveY: 0, fire: false };
         this.body.setVelocity(0, 0);
+        this.stats.removeEffect("burdened");
         this.draw();
 
         this.scene.events.emit("player-died", this);
@@ -342,6 +343,14 @@ export class PlayerEntity extends Phaser.GameObjects.Container implements Attack
             graphics.lineBetween(aimX * 9, aimY * 9, aimX * 25, aimY * 25);
 
             this.currentWeapon.draw(graphics);
+
+            if (this.stats.hasTag("carrying")) {
+                graphics.lineStyle(2.5, 0xb967ff, 0.95);
+                graphics.strokeCircle(0, 0, this.radius + 7);
+                graphics.fillStyle(0xb967ff, 0.35);
+                graphics.fillCircle(0, -this.radius - 8, 5);
+            }
+
         } else {
 
             // Outer proximity circle

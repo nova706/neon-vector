@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import type { NeonVectorScene } from "../../scene/NeonVectorScene";
 import { AreaEntity } from "./AreaEntity";
-import { AREA_REGISTRY } from "../../data/AreaData";
+import { type AreaType } from "../../data/AreaData";
 import { SuperBubbleBuff } from "../../systems/stats/Buffs";
 
 export class AreaBubbleEntity extends AreaEntity {
@@ -10,9 +10,10 @@ export class AreaBubbleEntity extends AreaEntity {
         scene: NeonVectorScene,
         x: number,
         y: number,
-        readonly owner: number,
+        kind: AreaType,
+        owner: number,
     ) {
-        super(scene, x, y, "bubble", owner, AREA_REGISTRY.bubble);
+        super(scene, x, y, kind, owner);
     }
 
     override onUpdateEffect(delta: number): void {

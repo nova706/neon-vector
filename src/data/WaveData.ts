@@ -28,5 +28,5 @@ export const WAVE_DEFAULTS = {
     // Escalating objective chance on standard waves
     baseObjectiveChance: 0.15,
     endObjectiveChance: 0.65,
-    objectivePool: ["capture", "checkpoints"] as ObjectiveType[],
+    objectivePool: ["capture", "checkpoints", "orb_dunk"] as ObjectiveType[],
 } as const;

@@ -3,8 +3,8 @@ import type { WeaponType } from "./data/WeaponData";
 import type { SuperType } from "./data/SuperData";
 import type { EnemyEntity } from "./entities/Enemies/EnemyEntity";
 
-export type ObjectiveType = "capture" | "checkpoints";
-export const objectiveTypes: ObjectiveType[] = ["capture", "checkpoints"]
+export type ObjectiveType = "capture" | "checkpoints" | "orb_dunk";
+export const objectiveTypes: ObjectiveType[] = ["capture", "checkpoints", "orb_dunk"]
 
 export interface WeaponHitResult {
     enemy: EnemyEntity;

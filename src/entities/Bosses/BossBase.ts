@@ -7,6 +7,7 @@ import type { Attacker } from "../../interfaces/Attacker";
 import { ObjectiveFactory } from "../../systems/objectives/ObjectiveFactory";
 import type { ObjectiveHandler } from "../../interfaces/ObjectiveHandler";
 import { Staggered } from "../../systems/stats/Debuffs";
+import { ObjectiveOrbDunk } from "../../systems/objectives/ObjectiveOrbDunk";
 
 export abstract class BossBase extends EnemyEntity {
     public readonly bossConfig: BossEncounterConfig;
@@ -142,6 +143,11 @@ export abstract class BossBase extends EnemyEntity {
 
         this.activeHandler?.cleanup();
         this.activeHandler = ObjectiveFactory.create(this.scene, phase.mechanic);
+
+        if (this.activeHandler instanceof ObjectiveOrbDunk) {
+            this.activeHandler.setDunkTarget(this, this.radius + 46);
+        }
+
         this.activeMechanicName = phase.mechanic;
         this.mechanicMaxTime = this.scene.objectiveManager.objectiveMaxTime;
         this.mechanicTimer = this.mechanicMaxTime;

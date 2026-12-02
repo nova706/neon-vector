@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { type AreaData, type AreaType } from "../../data/AreaData";
+import { AREA_REGISTRY, type AreaData, type AreaType } from "../../data/AreaData";
 import type { NeonVectorScene } from "../../scene/NeonVectorScene";
 
 export abstract class AreaEntity extends Phaser.GameObjects.Container {
@@ -8,6 +8,7 @@ export abstract class AreaEntity extends Phaser.GameObjects.Container {
     progress = 0;
     activated = false;
     scene: NeonVectorScene;
+    areaData: AreaData;
 
     constructor(
         scene: NeonVectorScene,
@@ -15,10 +16,10 @@ export abstract class AreaEntity extends Phaser.GameObjects.Container {
         y: number,
         readonly kind: AreaType,
         readonly owner: number,
-        readonly areaData: AreaData,
     ) {
         super(scene, x, y);
-        this.remaining = areaData.duration;
+        this.areaData = AREA_REGISTRY[this.kind];
+        this.remaining = this.areaData.duration;
         this.scene = scene;
         this.graphic = scene.add.graphics();
         this.add(this.graphic);
@@ -30,6 +31,9 @@ export abstract class AreaEntity extends Phaser.GameObjects.Container {
 
         // Execute specific class behavioral code
         this.onUpdateEffect(delta);
+
+        // Guard in case onUpdateEffect triggered an event that destroyed this area
+        if (!this.scene) return;
 
         this.draw();
 

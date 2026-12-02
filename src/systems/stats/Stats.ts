@@ -31,6 +31,7 @@ export type StatusEffectTrait =
     | "suppress_attack"
     | "invulnerable"
     | "invisible"
+    | "carrying"
 
 export type StatusEffectId =
     | "super_bubble"
@@ -44,6 +45,7 @@ export type StatusEffectId =
     | "immune"
     | "wave_modifier"
     | "staggered"
+    | "burdened"
 
 export interface StatusEffect {
     id: StatusEffectId;       // e.g., 'damage_totem', 'tether_weaken', 'blink_invuln'
@@ -55,4 +57,5 @@ export interface StatusEffect {
     // Optional hooks for complex mechanics (like sharing or DoTs)
     onTick?: (target: Attacker, delta: number) => void;
     onTakeDamage?: (target: Attacker, amount: number, source?: Attacker) => void;
+    onExpire?: (target: Attacker) => void
 }

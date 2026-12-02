@@ -9,11 +9,13 @@ import { AreaMineEntity } from "./AreaMineEntity";
 import { AreaTetherEntity } from "./AreaTetherEntity";
 import { AreaWellEntity } from "./AreaWellEntity";
 import type { NeonVectorScene } from "../../scene/NeonVectorScene";
+import { AreaOrbTriggerEntity } from "./AreaOrbTriggerEntity";
 
 type Constructor = new (
     scene: NeonVectorScene,
     x: number,
     y: number,
+    kind: AreaType,
     owner: number) => AreaEntity
 
 const REGISTRY: Record<AreaType, Constructor> = {
@@ -24,7 +26,9 @@ const REGISTRY: Record<AreaType, Constructor> = {
     checkpoint: AreaCheckpointEntity,
     mine: AreaMineEntity,
     tether: AreaTetherEntity,
-    totem: AreaWellEntity
+    totem: AreaWellEntity,
+    dunk_zone: AreaOrbTriggerEntity,
+    orb_pickup: AreaOrbTriggerEntity
 };
 
 export const AreaFactory = {
@@ -37,7 +41,7 @@ export const AreaFactory = {
     ): AreaEntity {
         const EntityClass = REGISTRY[type];
         if (!EntityClass) throw new Error(`Area type ${type} not found`);
-        const area = new EntityClass(scene, x, y, owner);
+        const area = new EntityClass(scene, x, y, type, owner);
         return area;
     }
 }

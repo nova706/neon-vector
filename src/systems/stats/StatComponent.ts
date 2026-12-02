@@ -40,6 +40,7 @@ export class StatComponent {
             
             effect.duration -= delta;
             if (effect.duration <= 0) {
+                effect.onExpire?.(owner);
                 this.activeEffects.delete(key);
                 this.isDirty = true;
             }

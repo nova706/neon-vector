@@ -1,9 +1,8 @@
 import Phaser from "phaser";
 import type { NeonVectorScene } from "../../scene/NeonVectorScene";
 import { AreaEntity } from "./AreaEntity";
-import { AREA_REGISTRY } from "../../data/AreaData";
+import { type AreaType } from "../../data/AreaData";
 import type { EnemyEntity } from "../Enemies/EnemyEntity";
-import type { Attacker } from "../../interfaces/Attacker";
 import { Tethered } from "../../systems/stats/Debuffs";
 
 export class AreaTetherEntity extends AreaEntity {
@@ -12,9 +11,10 @@ export class AreaTetherEntity extends AreaEntity {
         scene: NeonVectorScene,
         x: number,
         y: number,
-        readonly owner: number,
+        kind: AreaType,
+        owner: number,
     ) {
-        super(scene, x, y, "tether", owner, AREA_REGISTRY.tether);
+        super(scene, x, y, kind, owner);
     }
 
     override onUpdateEffect(delta: number): void {

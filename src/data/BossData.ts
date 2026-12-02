@@ -19,8 +19,8 @@ export const BOSS_REGISTRY: Record<BossType, BossEncounterConfig> = {
         name: "THE ARCHITECT",
         staggerTime: 5,
         phases: [
-            { hpThreshold: 0.66, mechanic: "checkpoints" },
-            { hpThreshold: 0.33, mechanic: "checkpoints" },
+            { hpThreshold: 0.66, mechanic: "orb_dunk" },
+            { hpThreshold: 0.33, mechanic: "orb_dunk" },
         ],
     },
     warden: {

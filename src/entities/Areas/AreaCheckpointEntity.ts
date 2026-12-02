@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { AREA_REGISTRY } from "../../data/AreaData";
+import { type AreaType } from "../../data/AreaData";
 import type { NeonVectorScene } from "../../scene/NeonVectorScene";
 import { AreaEntity } from "./AreaEntity";
 import type { ObjectiveMechanic } from "../../interfaces/ObjectiveMechanic";
@@ -13,9 +13,10 @@ export class AreaCheckpointEntity extends AreaEntity implements ObjectiveMechani
         scene: NeonVectorScene,
         x: number,
         y: number,
-        readonly owner: number,
+        kind: AreaType,
+        owner: number,
     ) {
-        super(scene, x, y, "checkpoint", owner, AREA_REGISTRY.checkpoint);
+        super(scene, x, y, kind, owner);
     }
 
     override onUpdateEffect(delta: number): void {

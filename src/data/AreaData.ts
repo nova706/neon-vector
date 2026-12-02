@@ -1,6 +1,16 @@
 import { SUPER_REGISTRY } from "./SuperData";
 
-export type AreaType = "bubble" | "totem" | "tether" | "mine" | "barrier" | "capture" | "blackhole" | "checkpoint";
+export type AreaType =
+    | "bubble"
+    | "totem"
+    | "tether"
+    | "mine"
+    | "barrier"
+    | "capture"
+    | "blackhole"
+    | "checkpoint"
+    | "orb_pickup"
+    | "dunk_zone";
 
 export type AreaData = {
     radius: number,
@@ -48,5 +58,15 @@ export const AREA_REGISTRY: Record<AreaType, AreaData> = {
         radius: 152,
         duration: SUPER_REGISTRY.totem.duration!,
         color: 0xc5ff57
-    }
+    },
+    orb_pickup: {
+        radius: 26,
+        duration: Infinity,
+        color: 0xb967ff,
+    },
+    dunk_zone: {
+        radius: 58,
+        duration: Infinity,
+        color: 0xb967ff,
+    },
 }

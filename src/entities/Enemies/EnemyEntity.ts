@@ -406,5 +406,12 @@ export abstract class EnemyEntity extends Phaser.GameObjects.Container implement
             graphics.lineStyle(3, 0xffffff, 0.95);
             graphics.strokeRect(-this.radius, -this.radius - 9, this.radius * 2 * this.currentHealth / this.stats.getStat('maxHealth'), 3);
         }
+
+        if (this.stats.hasTag("carrying")) {
+            graphics.lineStyle(2.5, 0xb967ff, 0.95);
+            graphics.strokeCircle(0, 0, this.radius + 7);
+            graphics.fillStyle(0xb967ff, 0.35);
+            graphics.fillCircle(0, -this.radius - 8, 5);
+        }
     }
 }
