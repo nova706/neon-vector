@@ -30,6 +30,9 @@ export class EnemyShielder extends EnemyEntity {
                 (candidate) =>
                     candidate !== this &&
                     candidate.type !== 'shielder' &&
+                    candidate.type !== 'seeker_nest' &&
+                    candidate.type !== 'seeker_cage' &&
+                    candidate.type !== 'seeker' &&
                     !candidate.isBoss &&
                     candidate.alive &&
                     !candidate.stats.hasEffect('shielded')
@@ -88,6 +91,9 @@ export class EnemyShielder extends EnemyEntity {
                 .filter((candidate) =>
                     candidate !== this &&
                     candidate.type !== 'shielder' &&
+                    candidate.type !== 'seeker_nest' &&
+                    candidate.type !== 'seeker_cage' &&
+                    candidate.type !== 'seeker' &&
                     !candidate.isBoss &&
                     candidate.alive &&
                     !this.shieldedEnemies.includes(candidate) &&
