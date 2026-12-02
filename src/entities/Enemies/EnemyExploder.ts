@@ -15,8 +15,7 @@ export class EnemyExploder extends EnemyEntity {
         }
 
         const speed = this.stats.getStat("moveSpeed") * (this.chargeRemaining === null ? 1 : CHARGE_SPEED);
-        const attackRange = this.radius + target.radius;
-        this.moveTowardsPoint(target.x, target.y, speed, attackRange);
+        this.moveTowardsPoint(target.x, target.y, speed);
     }
 
     protected override updateBehavior(delta: number): void {

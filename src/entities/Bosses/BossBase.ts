@@ -126,6 +126,11 @@ export abstract class BossBase extends EnemyEntity {
         this.scene.events.emit("boss-shield-broken", { boss: this });
     }
 
+    // no boss knockback
+    override applyKnockback(angle: number, force: number): void {
+        return;
+    }
+
     protected abstract resetState(): void;
     protected abstract override draw(): void;
 

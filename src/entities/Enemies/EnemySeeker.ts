@@ -21,7 +21,7 @@ export class EnemySeeker extends EnemyEntity {
         }
 
         const speed = this.stats.getStat("moveSpeed");
-        this.moveTowardsPoint(target.x, target.y, speed, 0);
+        this.moveTowardsPoint(target.x, target.y, speed);
     }
 
     public override onTouchPlayer(player: PlayerEntity): void {

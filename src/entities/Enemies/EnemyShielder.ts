@@ -71,8 +71,7 @@ export class EnemyShielder extends EnemyEntity {
             return;
         }
 
-        const meleeAttackRange = this.radius + target.radius;
-        this.moveTowardsPoint(target.x, target.y, speed, meleeAttackRange);
+        this.moveTowardsPoint(target.x, target.y, speed);
     }
 
     protected override updateBehavior(delta: number): void {

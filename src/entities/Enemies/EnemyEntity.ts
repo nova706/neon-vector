@@ -180,7 +180,7 @@ export abstract class EnemyEntity extends Phaser.GameObjects.Container implement
         targetX: number,
         targetY: number,
         speed: number,
-        attackRange: number,
+        attackRange: number = this.radius,
         retreatRange: number = 0,
         buffer: number = 20
     ): void {

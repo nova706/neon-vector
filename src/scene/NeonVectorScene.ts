@@ -13,7 +13,7 @@ import { EffectsManager } from "../entities/Effects/EffectsManager";
 import type { RoomEncounterConfig, RoomLayout } from "../interfaces/RoomInterfaces";
 import type { AreaType } from "../data/AreaData";
 import { AreaFactory } from "../entities/Areas/AreaFactory";
-import { getWalkableCenter, getWalkablePoint, type ChamberSide } from "../systems/rooms/RoomGeometry";
+import { clampToWalkable, getWalkableCenter, getWalkablePoint, type ChamberSide } from "../systems/rooms/RoomGeometry";
 import { IS_TEST_MODE } from "../data/DevData";
 import { mountDevOverlay } from "../ui/dev/DebugOverlay";
 import { getRenderScale, ROOM_HEIGHT, ROOM_WIDTH } from "../boot/phaserConfig";
@@ -198,8 +198,18 @@ export class NeonVectorScene extends Phaser.Scene {
 
     private fixedUpdate(): void {
         if (!this.started || this.gameOver || this.mapController.isTransitioning) return;
-        this.getPlayers().forEach((player) => player.fixedUpdate());
-        this.getEnemies().forEach((enemy) => enemy.fixedUpdate());
+
+        const walkable = this.activeLayout.walkable;
+        const origin = this.activeRoomOrigin;
+
+        this.getPlayers().forEach((player) => {
+            player.fixedUpdate();
+            if (player.alive) clampToWalkable(player, walkable, origin);
+        });
+        this.getEnemies().forEach((enemy) => {
+            enemy.fixedUpdate();
+            if (enemy.alive) clampToWalkable(enemy, walkable, origin);
+        });
     }
 
     public onRoomCleared(): void {

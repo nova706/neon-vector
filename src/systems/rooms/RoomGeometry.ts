@@ -125,3 +125,44 @@ export function getWalkableCenter(
         y: roomOrigin.y + target.y + target.height * 0.5,
     };
 }
+
+export function clampToWalkable(
+    entity: { x: number; y: number; radius?: number },
+    walkable: Rect[],
+    origin: { x: number; y: number }
+): void {
+    const pad = (entity.radius ?? 0) * 0.6;
+    const lx = entity.x - origin.x;
+    const ly = entity.y - origin.y;
+
+    let bestX = lx;
+    let bestY = ly;
+    let bestDistSq = Infinity;
+
+    for (const r of walkable) {
+        const minX = r.x + pad;
+        const maxX = Math.max(minX, r.x + r.width - pad);
+        const minY = r.y + pad;
+        const maxY = Math.max(minY, r.y + r.height - pad);
+
+        const cx = Phaser.Math.Clamp(lx, minX, maxX);
+        const cy = Phaser.Math.Clamp(ly, minY, maxY);
+        const dx = lx - cx;
+        const dy = ly - cy;
+        const distSq = dx * dx + dy * dy;
+
+        // Already cleanly inside a walkable rect
+        if (distSq === 0) return;
+
+        if (distSq < bestDistSq) {
+            bestDistSq = distSq;
+            bestX = cx;
+            bestY = cy;
+        }
+    }
+
+    if (bestDistSq < Infinity) {
+        entity.x = origin.x + bestX;
+        entity.y = origin.y + bestY;
+    }
+}

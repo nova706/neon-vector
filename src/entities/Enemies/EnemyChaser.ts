@@ -10,7 +10,6 @@ export class EnemyChaser extends EnemyEntity {
         }
 
         const speed = this.stats.getStat("moveSpeed");
-        const attackRange = this.radius + target.radius;
-        this.moveTowardsPoint(target.x, target.y, speed, attackRange);
+        this.moveTowardsPoint(target.x, target.y, speed);
     }
 }
