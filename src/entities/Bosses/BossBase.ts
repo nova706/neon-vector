@@ -16,6 +16,10 @@ export abstract class BossBase extends EnemyEntity {
     private readonly orderedPhases: BossPhaseConfig[];
     private triggeredThresholds = new Set<number>();
     private activeHandler?: ObjectiveHandler;
+    private mechanicTimer = 0;
+    private activeMechanicName: string | null = null;
+    private mechanicMaxTime = 0;
+
 
     get isImmune(): boolean {
         return this.stats.hasEffect("immune");
@@ -27,6 +31,19 @@ export abstract class BossBase extends EnemyEntity {
 
     get isCombat(): boolean {
         return !this.isStaggered && !this.isImmune;
+    }
+
+    public get mechanicName(): string | null {
+        return this.activeHandler ? this.activeMechanicName : null;
+    }
+
+    public get mechanicRemaining(): number {
+        return this.mechanicTimer;
+    }
+
+    public get mechanicProgressRatio(): number {
+        if (!this.activeHandler || this.mechanicMaxTime <= 0) return 0;
+        return Phaser.Math.Clamp(this.mechanicTimer / this.mechanicMaxTime, 0, 1);
     }
 
     constructor(
@@ -46,6 +63,24 @@ export abstract class BossBase extends EnemyEntity {
         this.body.pushable = false;
 
         this.telegraphGraphics = scene.add.graphics().setDepth(5);
+    }
+
+    public override update(delta: number): void {
+        if (!this.alive) return;
+
+        if (this.activeHandler && this.mechanicTimer > 0) {
+            this.mechanicTimer = Math.max(0, this.mechanicTimer - delta);
+            if (this.mechanicTimer <= 0) {
+                this.onMechanicFailed();
+            }
+        }
+
+        super.update(delta);
+    }
+
+    // no boss knockback
+    override applyKnockback(angle: number, force: number): void {
+        return;
     }
 
     protected override canAct(): boolean {
@@ -107,17 +142,26 @@ export abstract class BossBase extends EnemyEntity {
 
         this.activeHandler?.cleanup();
         this.activeHandler = ObjectiveFactory.create(this.scene, phase.mechanic);
+        this.activeMechanicName = phase.mechanic;
+        this.mechanicMaxTime = this.scene.objectiveManager.objectiveMaxTime;
+        this.mechanicTimer = this.mechanicMaxTime;
         this.activeHandler.start(
             () => this.onMechanicCompleted(),
-            () => this.onMechanicCompleted() // TODO: Handle mechanic failed?
+            () => this.onMechanicFailed()
         );
 
-        this.scene.events.emit("boss-mechanic-started", { boss: this, phase });
+        this.scene.events.emit("boss-mechanic-started", {
+            boss: this,
+            phase,
+            duration: this.mechanicTimer,
+        });
     }
 
     public onMechanicCompleted(): void {
         this.activeHandler?.cleanup();
         this.activeHandler = undefined;
+        this.activeMechanicName = null;
+        this.mechanicTimer = 0;
 
         this.stats.removeEffect("immune");
         this.stats.applyEffect(Staggered(this.bossConfig.staggerTime));
@@ -126,9 +170,15 @@ export abstract class BossBase extends EnemyEntity {
         this.scene.events.emit("boss-shield-broken", { boss: this });
     }
 
-    // no boss knockback
-    override applyKnockback(angle: number, force: number): void {
-        return;
+    public onMechanicFailed(): void {
+        this.activeHandler?.cleanup();
+        this.activeHandler = undefined;
+        this.activeMechanicName = null;
+        this.mechanicTimer = 0;
+
+        this.stats.removeEffect("immune");
+        this.scene.effectsManager.addExpandingRing(this.x, this.y, 170, 0xff426b, 0.4);
+        this.scene.events.emit("boss-mechanic-failed", { boss: this });
     }
 
     protected abstract resetState(): void;

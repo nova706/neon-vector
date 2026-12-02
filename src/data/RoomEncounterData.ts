@@ -6,14 +6,12 @@ export const WAVE_ENCOUNTERS: RoomEncounterConfig[] = [
         label: "Kinetic Vanguard",
         waves: 9,
         enemyPool: ["chaser", "flanker", "exploder", "splitter", "tank", "seeker_nest"],
-        chaosPresets: ["detonator_rush", "mitosis_swarm"],
     },
     {
         id: "enc_armored_bastion",
         label: "Armored Bastion",
         waves: 9,
         enemyPool: ["chaser", "ranger", "shielder", "tank"],
-        chaosPresets: ["shielded_rangers"],
     },
 ];
 
@@ -41,7 +39,7 @@ export const BOSS_ENCOUNTERS: RoomEncounterConfig[] = [
     },
 ];
 
-export type ChaosWaveType = "shielded_rangers" | "detonator_rush" | "mitosis_swarm";
+export type ChaosWaveType = "shielded_rangers" | "detonator_rush" | "mitosis_swarm" | "speed_lock";
 
 export const CHAOS_ENCOUNTERS: Record<ChaosWaveType, ChaosWavePreset> = {
     shielded_rangers: {
@@ -57,6 +55,11 @@ export const CHAOS_ENCOUNTERS: Record<ChaosWaveType, ChaosWavePreset> = {
     mitosis_swarm: {
         label: "MITOSIS FLOOD",
         enemies: ["splitter", "splitter", "chaser", "splitter", "splitter", "chaser"],
+        spawnInterval: 0.4,
+    },
+    speed_lock: {
+        label: "SPEED LOCK",
+        enemies: ["flanker", "flanker", "flanker", "flanker", "seeker_nest", "seeker_nest"],
         spawnInterval: 0.4,
     },
 };

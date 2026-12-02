@@ -38,7 +38,6 @@ export interface RoomEncounterConfig {
     label: string;
     waves?: number; // Defaults to WAVE_DEFAULTS.wavesPerRoom (10)
     enemyPool: EnemyType[];
-    chaosPresets?: ChaosWaveType[];
     objectivePool?: ObjectiveType[];
     bossType?: BossType; // If set, spawns on the final wave
 }

@@ -176,17 +176,36 @@ export class Hud extends Phaser.GameObjects.Container {
         // Top-Center Objective Bar or Boss Health bar
         const hasLivingBoss = Boolean(this.activeBoss?.alive);
         this.bossHealthBar.setVisible(hasLivingBoss);
-        this.objectiveBar.setVisible(!hasLivingBoss);
 
         if (hasLivingBoss && this.activeBoss) {
             this.bossHealthBar.render(this.activeBoss);
+
+            // Dock ObjectiveTimerBar directly beneath BossHealthBar during mechanic phases
+            const mechName = this.activeBoss.mechanicName;
+            this.objectiveBar.setPosition(
+                (ROOM_WIDTH - this.objectiveBar.barWidth) * 0.5,
+                this.screenPadding + 57
+            );
+            this.objectiveBar.render(
+                mechName,
+                this.activeBoss.mechanicRemaining,
+                this.activeBoss.mechanicProgressRatio,
+                true
+            );
+            this.toastText.setY(this.screenPadding + (mechName ? 86 : 66));
         } else {
             const objMgr = this.scene.objectiveManager;
+            this.objectiveBar.setPosition(
+                (ROOM_WIDTH - this.objectiveBar.barWidth) * 0.5,
+                this.screenPadding + 42
+            );
             this.objectiveBar.render(
                 objMgr.objective,
                 objMgr.objectiveTimer,
-                objMgr.getProgressRatio()
+                objMgr.getProgressRatio(),
+                false
             );
+            this.toastText.setY(this.screenPadding + 78);
         }
 
         // Bottom-Center Player Cards (re-center only if player count changes)
@@ -228,11 +247,26 @@ export class Hud extends Phaser.GameObjects.Container {
         this.showToast(`WARNING: ${boss.bossConfig.name}`);
     }
 
+    private onObjectiveFailed(): void {
+        this.showToast("OBJECTIVE FAILED — REINFORCEMENTS INCOMING");
+    }
+
+    private onBossMechanicFailed(): void {
+        this.showToast("SHIELD HELD — CHAOS WAVE INCOMING");
+    }
+
+    private onChaosWaveTriggered(): void {
+        // Optional: only show if not already covered by failure toast
+    }
+
     public override destroy(fromScene?: boolean): void {
         this.scene.events.off("wave-started", this.onWaveStarted, this);
         this.scene.events.off("objective-started", this.onObjectiveStarted, this);
         this.scene.events.off("objective-completed", this.onObjectiveCompleted, this);
         this.scene.events.off("boss-spawned", this.onBossSpawned, this);
+        this.scene.events.on("objective-failed", this.onObjectiveFailed, this);
+        this.scene.events.on("boss-mechanic-failed", this.onBossMechanicFailed, this);
+        this.scene.events.on("chaos-wave-triggered", this.onChaosWaveTriggered, this);
         this.scene.scale.off(Phaser.Scale.Events.RESIZE, this.layout, this);
         super.destroy(fromScene);
     }

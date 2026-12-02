@@ -49,7 +49,7 @@ export class BossHealthBar extends Phaser.GameObjects.Container {
             fillColor = 0x5c6784;
             borderColor = 0xffffff;
             labelColor = "#b8c7e0";
-            statusSuffix = `IMMUNE  ·  ${Math.ceil(health)}`;
+            statusSuffix = `SHIELDED  ·  ${Math.ceil(health)}`;
         } else if (isStaggered) {
             fillColor = 0xffd166;
             borderColor = 0xffd166;

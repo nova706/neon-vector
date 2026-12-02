@@ -56,9 +56,10 @@ export class ObjectiveManager {
     }
 
     private failObjective() {
+        if (!this.isActive) return;
+
         this.clearObjective();
         this.scene.events.emit("objective-failed", {});
-        this.scene.spawnAreaAt("blackhole", -1, ROOM_WIDTH / 2, ROOM_HEIGHT / 2, true);
     }
 
     private clearObjective() {

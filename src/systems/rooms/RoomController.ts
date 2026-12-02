@@ -7,11 +7,11 @@ import { ENEMY_CONFIG, type EnemyType } from "../../data/EnemyData";
 import { devState, IS_TEST_MODE } from "../../data/DevData";
 import { CHAOS_ENCOUNTERS } from "../../data/RoomEncounterData";
 import type { BossBase } from "../../entities/Bosses/BossBase";
+import type { EnemyEntity } from "../../entities/Enemies/EnemyEntity";
 
 interface WaveState {
     totalBudget: number;
     remainingBudget: number;
-    presetQueue?: EnemyType[];
     trickleInterval: number;
     hasBoss: boolean;
 }
@@ -23,10 +23,20 @@ export class RoomController {
 
     private wave!: WaveState;
     private activeBoss?: BossBase;
+    private bonusChaosQueue: EnemyType[] = [];
+    private chaosEnemies = new Set<EnemyEntity>();
+    private bonusChaosTimer = 0;
+    private bonusChaosInterval: number = WAVE_DEFAULTS.chaosTrickleInterval;
     private spawnTimer = 0;
     private waveElapsed = 0;
     private breakTimer = 0;
     private active = false;
+    private objectiveWaves: number[] = [5];
+
+    private readonly onPenaltyChaosWave = (): void => {
+        if (!this.active || this.isCleared) return;
+        this.triggerBonusChaosWave();
+    };
 
     constructor(
         private readonly scene: NeonVectorScene,
@@ -49,7 +59,29 @@ export class RoomController {
         this.isCleared = false;
         this.currentWave = 0;
         this.activeBoss = undefined;
+        this.bonusChaosQueue = [];
+        this.chaosEnemies.clear();
+        this.bonusChaosTimer = 0;
+
+        this.scene.events.off("objective-failed", this.onPenaltyChaosWave);
+        this.scene.events.off("boss-mechanic-failed", this.onPenaltyChaosWave);
+        this.scene.events.on("objective-failed", this.onPenaltyChaosWave);
+        this.scene.events.on("boss-mechanic-failed", this.onPenaltyChaosWave);
+
         this.startNextWave();
+    }
+
+    public triggerBonusChaosWave(): void {
+        const presetKeys = (Object.keys(CHAOS_ENCOUNTERS) as Array<keyof typeof CHAOS_ENCOUNTERS>);
+
+        if (presetKeys.length === 0) return;
+
+        const preset = CHAOS_ENCOUNTERS[Phaser.Utils.Array.GetRandom(presetKeys)];
+        this.bonusChaosQueue.push(...preset.enemies);
+        this.bonusChaosInterval = preset.spawnInterval ?? WAVE_DEFAULTS.chaosTrickleInterval;
+        this.bonusChaosTimer = 0; // Spawn first bonus enemy immediately
+
+        this.scene.events.emit("chaos-wave-triggered", { preset });
     }
 
     public update(delta: number): void {
@@ -57,16 +89,30 @@ export class RoomController {
         if (IS_TEST_MODE && devState.pauseSpawning) return;
 
         this.waveElapsed += delta;
-        const { aliveThreat, aliveCounts, nonBossCount } = this.measureRoomThreat();
+
+        // 1. Bonus Chaos Wave: spawns independently on its own timer, ignoring aliveCap and wave state
+        if (this.bonusChaosQueue.length > 0) {
+            this.bonusChaosTimer -= delta;
+            if (this.bonusChaosTimer <= 0) {
+                this.bonusChaosTimer = this.bonusChaosInterval;
+                const next = this.bonusChaosQueue.shift();
+                if (next) {
+                    const spawned = this.scene.spawnEnemy(next);
+                    this.chaosEnemies.add(spawned);
+                }
+            }
+        }
+
+        const { normalAliveThreat, aliveCounts, totalAliveNonBoss } = this.measureRoomThreat();
         const playerCount = Math.max(1, this.scene.getPlayers().length);
         const aliveCap = this.getAliveThreatCap(this.scene.waveNumber, playerCount, this.wave.hasBoss);
 
-        // 1. Unified trickle spawner (normal waves, chaos waves, and continuous boss adds)
+        // 2. Normal wave / boss add spawner (unaffected by bonus chaos enemies)
         const hasMoreToSpawn = this.wave.hasBoss
             ? Boolean(this.activeBoss?.alive)
-            : (this.wave.presetQueue ? this.wave.presetQueue.length > 0 : this.wave.remainingBudget > 0);
+            : this.wave.remainingBudget > 0;
 
-        if (hasMoreToSpawn && aliveThreat < aliveCap) {
+        if (hasMoreToSpawn && normalAliveThreat < aliveCap) {
             this.spawnTimer -= delta;
             if (this.spawnTimer <= 0) {
                 this.spawnTimer = this.wave.trickleInterval;
@@ -74,24 +120,26 @@ export class RoomController {
             }
         }
 
-        // 2. Boss wave stays active until the boss is dead and remaining adds are cleared
+        // 3. Boss room completion: waits for boss death, objective resolution, chaos queue, and ALL alive enemies
         if (this.wave.hasBoss) {
-            if (!this.activeBoss?.alive && nonBossCount === 0 && !this.objectiveManager.isActive) {
+            if (
+                !this.activeBoss?.alive &&
+                this.bonusChaosQueue.length === 0 &&
+                totalAliveNonBoss === 0 &&
+                !this.objectiveManager.isActive
+            ) {
                 this.completeRoom();
             }
             return;
         }
 
-        // 3. Wave progression: early-advance at 80% cleared on intermediate waves; 100% clear on final wave
+        // 4. Wave progression: does NOT wait for objectives or bonus chaos waves on intermediate waves
         const isFinalWave = this.currentWave >= this.totalWaves;
-        const unspawnedThreat = this.wave.presetQueue
-            ? this.wave.presetQueue.reduce((sum, t) => sum + (ENEMY_CONFIG[t].spawn?.threat ?? 1), 0)
-            : this.wave.remainingBudget;
-        const remainingWaveThreat = unspawnedThreat + aliveThreat;
+        const remainingNormalThreat = this.wave.remainingBudget + normalAliveThreat;
 
         if (!isFinalWave) {
-            const thresholdMet = remainingWaveThreat <= this.wave.totalBudget * WAVE_DEFAULTS.waveAdvanceClearRatio;
-            const stalledOut = this.waveElapsed >= WAVE_DEFAULTS.maxWaveStallTime && aliveThreat < aliveCap;
+            const thresholdMet = remainingNormalThreat <= this.wave.totalBudget * WAVE_DEFAULTS.waveAdvanceClearRatio;
+            const stalledOut = this.waveElapsed >= WAVE_DEFAULTS.maxWaveStallTime && normalAliveThreat < aliveCap;
 
             if (thresholdMet || stalledOut) {
                 this.breakTimer += delta;
@@ -100,18 +148,18 @@ export class RoomController {
                     this.startNextWave();
                 }
             }
-        } else if (remainingWaveThreat <= 0 && nonBossCount === 0 && !this.objectiveManager.isActive) {
+        } else if (
+            remainingNormalThreat <= 0 &&
+            this.bonusChaosQueue.length === 0 &&
+            totalAliveNonBoss === 0 &&
+            !this.objectiveManager.isActive
+        ) {
+            // Room only clears once all normal waves, objectives, and any penalty chaos enemies are finished
             this.completeRoom();
         }
     }
 
     private spawnNextEnemy(aliveCounts: Map<EnemyType, number>): void {
-        if (this.wave.presetQueue) {
-            const next = this.wave.presetQueue.shift();
-            if (next) this.scene.spawnEnemy(next);
-            return;
-        }
-
         const budget = this.wave.hasBoss ? Infinity : this.wave.remainingBudget;
         const picked = this.pickWeightedEnemy(
             this.node.encounter.enemyPool,
@@ -133,21 +181,34 @@ export class RoomController {
         }
     }
 
-    private measureRoomThreat(): { aliveThreat: number; aliveCounts: Map<EnemyType, number>; nonBossCount: number } {
-        let aliveThreat = 0;
-        let nonBossCount = 0;
+    private measureRoomThreat(): {
+        normalAliveThreat: number;
+        aliveCounts: Map<EnemyType, number>;
+        totalAliveNonBoss: number;
+    } {
+        let normalAliveThreat = 0;
+        let totalAliveNonBoss = 0;
         const aliveCounts = new Map<EnemyType, number>();
+
+        // Prune dead chaos enemies
+        for (const chaosEnemy of this.chaosEnemies) {
+            if (!chaosEnemy.alive) this.chaosEnemies.delete(chaosEnemy);
+        }
 
         for (const enemy of this.scene.getEnemies()) {
             if (!enemy.alive || enemy.isBoss || enemy.type === "seeker_cage") continue;
 
+            totalAliveNonBoss++;
+
+            // Bonus chaos enemies are pure extras—don't let them count against normal wave threat/caps
+            if (this.chaosEnemies.has(enemy)) continue;
+
             const type = enemy.type as EnemyType;
-            nonBossCount++;
-            aliveThreat += ENEMY_CONFIG[type]?.spawn?.threat ?? 1;
+            normalAliveThreat += ENEMY_CONFIG[type]?.spawn?.threat ?? 1;
             aliveCounts.set(type, (aliveCounts.get(type) ?? 0) + 1);
         }
 
-        return { aliveThreat, aliveCounts, nonBossCount };
+        return { normalAliveThreat, aliveCounts, totalAliveNonBoss };
     }
 
     private startNextWave(): void {
@@ -180,18 +241,6 @@ export class RoomController {
             };
         }
 
-        if (roomWave % WAVE_DEFAULTS.chaosWaveInterval === 0 && enc.chaosPresets?.length) {
-            const preset = CHAOS_ENCOUNTERS[Phaser.Utils.Array.GetRandom(enc.chaosPresets)];
-            const totalBudget = preset.enemies.reduce((sum, t) => sum + (ENEMY_CONFIG[t].spawn?.threat ?? 1), 0);
-            return {
-                totalBudget,
-                remainingBudget: totalBudget,
-                presetQueue: [...preset.enemies],
-                trickleInterval: preset.spawnInterval ?? WAVE_DEFAULTS.chaosTrickleInterval,
-                hasBoss: false,
-            };
-        }
-
         this.maybeTriggerBonusObjective(globalWave);
         const totalBudget = this.getWaveThreatBudget(globalWave, playerCount);
 
@@ -206,13 +255,12 @@ export class RoomController {
     private maybeTriggerBonusObjective(globalWave: number): void {
         if (this.objectiveManager.isActive || this.node.encounter.bossType) return;
 
-        const t = this.getRunProgress(globalWave);
-        const chance = Phaser.Math.Linear(WAVE_DEFAULTS.baseObjectiveChance, WAVE_DEFAULTS.endObjectiveChance, t);
+        // Trigger consistently on waves following each boss (or start)
+        const cycleWave = ((globalWave - 1) % 10) + 1;
+        if (!this.objectiveWaves.includes(cycleWave)) return;
 
-        if (Math.random() < chance) {
-            const pool = this.node.encounter.objectivePool ?? WAVE_DEFAULTS.objectivePool;
-            this.objectiveManager.beginObjective(Phaser.Utils.Array.GetRandom(pool));
-        }
+        const pool = this.node.encounter.objectivePool ?? WAVE_DEFAULTS.objectivePool;
+        this.objectiveManager.beginObjective(Phaser.Utils.Array.GetRandom(pool));
     }
 
     private getRunProgress(globalWave: number): number {
@@ -286,12 +334,15 @@ export class RoomController {
 
     private completeRoom(): void {
         this.isCleared = true;
+        this.chaosEnemies.clear();
+        this.scene.events.off("objective-failed", this.onPenaltyChaosWave);
+        this.scene.events.off("boss-mechanic-failed", this.onPenaltyChaosWave);
         this.scene.onWaveCleared();
         this.scene.onRoomCleared();
 
         // Destroy all cages when the room is cleared
         this.scene.getEnemies()
-            .filter(enemy => enemy.alive && enemy.type === "seeker_cage")
-            .forEach(enemy => enemy.destroy());
+            .filter((enemy) => enemy.alive && enemy.type === "seeker_cage")
+            .forEach((enemy) => enemy.destroy());
     }
 }
