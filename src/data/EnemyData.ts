@@ -1,8 +1,8 @@
 export type EnemyType = "chaser" | "exploder" | "ranger" | "splitter" | "tank" | "flanker" | "shielder" | "seeker" | "seeker_cage" | "seeker_nest";
 export const ENEMY_TYPES: EnemyType[] = ["chaser", "exploder", "ranger", "splitter", "tank", "flanker", "shielder", "seeker_nest"];
 
-export type BossType = "architect" | "warden" | "singularity";
-export const BOSS_TYPES: BossType[] = ["architect", "warden", "singularity"];
+export type BossType = "architect" | "warden" | "singularity" | "serpent";
+export const BOSS_TYPES: BossType[] = ["architect", "warden", "singularity", "serpent"];
 
 export interface EnemyAttack {
     range: number;
@@ -182,5 +182,19 @@ export const ENEMY_CONFIG: Record<EnemyType | BossType, EnemyConfig> = {
             pull: { range: 320, damage: 90, knockback: 200, cooldown: 2.4, chargeTime: 0, duration: 2.0 },
             spawnExploders: { range: Infinity, damage: 0, knockback: 0, cooldown: 1.8, chargeTime: .7 }
         }
+    },
+    serpent: {
+        health: 3900,
+        speed: 115,
+        radius: 28,
+        color: 0x39ff14,
+        meleeDamage: 95,
+        meleeKnockback: 240,
+        meleeCooldown: 0.5,
+        attacks: {
+            spit: { range: 520, damage: 75, knockback: 120, cooldown: 1.9, chargeTime: 0.55 },
+            lunge: { range: 560, damage: 150, knockback: 650, cooldown: 2.3, chargeTime: 0.7, duration: 0.55 },
+            coil: { range: 360, damage: 45, knockback: 180, cooldown: 2.6, chargeTime: 0.4, duration: 2.6, damageArea: 44 },
+        },
     },
 };

@@ -49,20 +49,6 @@ export function createRoomLayouts(width: number, height: number): RoomLayout[] {
             ],
         },
         {
-            id: "corner_dogleg_ne",
-            // S-bend / zig-zag corridor forcing players to round blind corners
-            ports: ["N1", "E", "S1", "W"],
-            walkable: [
-                // West entry corridor leading up to N1
-                { x: pad, y: height * 0.35, width: width * 0.38, height: height * 0.28 },
-                { x: width * 0.16, y: pad, width: width * 0.24, height: height * 0.62 },
-                // Central jog down to bottom-right, leading out to E and S1
-                { x: width * 0.16, y: height * 0.44, width: width * 0.64, height: height * 0.24 },
-                { x: width * 0.56, y: height * 0.44, width: width - pad - width * 0.56, height: height * 0.26 },
-                { x: width * 0.16, y: height * 0.68, width: width * 0.24, height: height - pad - height * 0.68 },
-            ],
-        },
-        {
             id: "ring_gauntlet",
             // Hollow square track around a massive central monolith (great for kiting enemies)
             ports: ["N1", "N2", "S1", "S2", "W", "E"],

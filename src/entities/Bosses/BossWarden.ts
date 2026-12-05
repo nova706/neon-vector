@@ -157,8 +157,8 @@ export class BossWarden extends BossBase {
     }
 
     protected override draw(): void {
+        super.draw();
         const g = this.graphic;
-        g.clear();
 
         // Heavy hexagon body
         g.lineStyle(3.5, this.color, 1);
@@ -181,11 +181,6 @@ export class BossWarden extends BossBase {
             g.beginPath();
             g.arc(0, 0, this.radius + 10, a - 0.35, a + 0.35);
             g.strokePath();
-        }
-
-        if (this.isImmune) {
-            g.lineStyle(2.5, 0xffffff, 0.7);
-            g.strokeCircle(0, 0, this.radius + 10);
         }
     }
 }

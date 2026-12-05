@@ -83,6 +83,8 @@ export class MapController {
         this.drawRoomBackground(roomX, roomY, ROOM_WIDTH, ROOM_HEIGHT, node.layout);
         this.scene.physics.world.setBounds(roomX, roomY, ROOM_WIDTH, ROOM_HEIGHT);
 
+        console.log("Room Layout: " + node.layout.id);
+
         if (snapCamera) {
             this.scene.cameras.main.centerOn(roomX + ROOM_WIDTH * 0.5, roomY + ROOM_HEIGHT * 0.5);
             this.spawnRoomAirlocks(node, roomX, roomY);

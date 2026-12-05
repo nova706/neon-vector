@@ -37,6 +37,13 @@ export const BOSS_ENCOUNTERS: RoomEncounterConfig[] = [
         enemyPool: ["exploder", "splitter", "chaser"],
         bossType: "singularity",
     },
+    {
+        id: "enc_boss_serpent",
+        label: "Ouroboros",
+        waves: 1,
+        enemyPool: ["flanker", "splitter", "chaser"],
+        bossType: "serpent",
+    },
 ];
 
 export type ChaosWaveType = "shielded_rangers" | "detonator_rush" | "mitosis_swarm" | "speed_lock";

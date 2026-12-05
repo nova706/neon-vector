@@ -34,11 +34,20 @@ export const BOSS_REGISTRY: Record<BossType, BossEncounterConfig> = {
     },
     singularity: {
         id: "singularity",
-        name: "THE SINGULARITY",
+        name: "SINGULARITY",
         staggerTime: 5,
         phases: [
             { hpThreshold: 0.66, mechanic: "checkpoints" },
             { hpThreshold: 0.33, mechanic: "checkpoints" },
+        ],
+    },
+    serpent: {
+        id: "serpent",
+        name: "OUROBOROS",
+        staggerTime: 5,
+        phases: [
+            { hpThreshold: 0.66, mechanic: "checkpoints" },
+            { hpThreshold: 0.33, mechanic: "orb_dunk" },
         ],
     },
 };

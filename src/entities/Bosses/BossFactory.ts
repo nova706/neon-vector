@@ -2,6 +2,7 @@ import type { BossType } from "../../data/EnemyData";
 import type { NeonVectorScene } from "../../scene/NeonVectorScene";
 import { BossArchitect } from "./BossArchitect";
 import type { BossBase } from "./BossBase";
+import { BossSerpent } from "./BossSerpent";
 import { BossSingularity } from "./BossSingularity";
 import { BossWarden } from "./BossWarden";
 
@@ -15,7 +16,8 @@ type Constructor = new (
 const REGISTRY: Record<BossType, Constructor> = {
     architect: BossArchitect,
     singularity: BossSingularity,
-    warden: BossWarden
+    warden: BossWarden,
+    serpent: BossSerpent
 };
 
 export const BossFactory = {

@@ -10,6 +10,7 @@ import { AreaTetherEntity } from "./AreaTetherEntity";
 import { AreaWellEntity } from "./AreaWellEntity";
 import type { NeonVectorScene } from "../../scene/NeonVectorScene";
 import { AreaOrbTriggerEntity } from "./AreaOrbTriggerEntity";
+import { AreaAcidPoolEntity } from "./AreaAcidPoolEntity";
 
 type Constructor = new (
     scene: NeonVectorScene,
@@ -28,7 +29,8 @@ const REGISTRY: Record<AreaType, Constructor> = {
     tether: AreaTetherEntity,
     totem: AreaWellEntity,
     dunk_zone: AreaOrbTriggerEntity,
-    orb_pickup: AreaOrbTriggerEntity
+    orb_pickup: AreaOrbTriggerEntity,
+    acid_pool: AreaAcidPoolEntity
 };
 
 export const AreaFactory = {

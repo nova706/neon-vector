@@ -10,7 +10,8 @@ export type AreaType =
     | "blackhole"
     | "checkpoint"
     | "orb_pickup"
-    | "dunk_zone";
+    | "dunk_zone"
+    | "acid_pool";
 
 export type AreaData = {
     radius: number,
@@ -68,5 +69,10 @@ export const AREA_REGISTRY: Record<AreaType, AreaData> = {
         radius: 58,
         duration: Infinity,
         color: 0xb967ff,
+    },
+    acid_pool: {
+        radius: 44,
+        duration: 6.5,
+        color: 0x39ff14,
     },
 }

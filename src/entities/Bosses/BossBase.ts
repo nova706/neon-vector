@@ -20,7 +20,7 @@ export abstract class BossBase extends EnemyEntity {
     private mechanicTimer = 0;
     private activeMechanicName: string | null = null;
     private mechanicMaxTime = 0;
-
+    private pulseTime = 0;
 
     get isImmune(): boolean {
         return this.stats.hasEffect("immune");
@@ -68,6 +68,8 @@ export abstract class BossBase extends EnemyEntity {
 
     public override update(delta: number): void {
         if (!this.alive) return;
+
+        this.pulseTime += delta;
 
         if (this.activeHandler && this.mechanicTimer > 0) {
             this.mechanicTimer = Math.max(0, this.mechanicTimer - delta);
@@ -188,7 +190,23 @@ export abstract class BossBase extends EnemyEntity {
     }
 
     protected abstract resetState(): void;
-    protected abstract override draw(): void;
+
+    protected override draw(): void {
+        const g = this.graphic;
+        g.clear();
+
+        if (this.isImmune) {
+            g.lineStyle(2.5, 0xffffff, 0.7);
+            g.strokeCircle(0, 0, this.radius + 20);
+        }
+
+        // 4. Stagger indicator (pulsing broken ring around the head core)
+        if (this.isStaggered) {
+            const pulse = 0.55 + Math.sin(this.pulseTime * 16) * 0.35;
+            g.lineStyle(2.5, 0xffc857, pulse);
+            g.strokeCircle(0, 0, this.radius + 20);
+        }
+    }
 
     public override destroy(fromScene?: boolean): void {
         this.activeHandler?.cleanup();

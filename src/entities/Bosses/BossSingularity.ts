@@ -101,8 +101,8 @@ export class BossSingularity extends BossBase {
     }
 
     protected override draw(): void {
+        super.draw();
         const g = this.graphic;
-        g.clear();
 
         // Pulsing core
         const pulse = this.radius * 0.45 + Math.sin(this.scene.time.now * 0.01) * 3;
@@ -114,11 +114,6 @@ export class BossSingularity extends BossBase {
         this.strokeTriangle(g, this.radius * 1.15, this.triAngle);
         g.lineStyle(2, 0xffffff, 0.8);
         this.strokeTriangle(g, this.radius * 1.15, -this.triAngle + Math.PI / 3);
-
-        if (this.isImmune) {
-            g.lineStyle(2.5, 0xffffff, 0.7);
-            g.strokeCircle(0, 0, this.radius + 10);
-        }
     }
 
     private strokeTriangle(g: Phaser.GameObjects.Graphics, r: number, angle: number): void {

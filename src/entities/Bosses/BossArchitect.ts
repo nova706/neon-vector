@@ -215,8 +215,8 @@ export class BossArchitect extends BossBase {
     }
 
     protected override draw(): void {
+        super.draw();
         const g = this.graphic;
-        g.clear();
 
         // Outer rotating square
         g.lineStyle(3, this.color, 1);
@@ -229,11 +229,6 @@ export class BossArchitect extends BossBase {
         // Core
         g.fillStyle(this.isImmune ? 0xffffff : this.color, 0.8);
         g.fillCircle(0, 0, 10);
-
-        if (this.isImmune) {
-            g.lineStyle(2.5, 0xffffff, 0.7);
-            g.strokeCircle(0, 0, this.radius + 10);
-        }
     }
 
     private strokeRotatedRect(g: Phaser.GameObjects.Graphics, size: number, angle: number): void {
