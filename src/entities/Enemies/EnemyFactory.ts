@@ -8,6 +8,7 @@ import type { EnemyType } from "../../data/EnemyData";
 import { EnemySeeker } from "./EnemySeeker";
 import { EnemySeekerCage } from "./EnemySeekerCage";
 import { EnemySeekerNest } from "./EnemySeekerNest";
+import { EnemySnake } from "./EnemySnake";
 
 type Constructor = new (
     scene: NeonVectorScene,
@@ -27,7 +28,8 @@ const REGISTRY: Record<EnemyType, Constructor> = {
     flanker: EnemyChaser,
     seeker: EnemySeeker,
     seeker_cage: EnemySeekerCage,
-    seeker_nest: EnemySeekerNest
+    seeker_nest: EnemySeekerNest,
+    snake: EnemySnake
 };
 
 export const EnemyFactory = {

@@ -13,6 +13,12 @@ export const WAVE_ENCOUNTERS: RoomEncounterConfig[] = [
         waves: 9,
         enemyPool: ["chaser", "ranger", "shielder", "tank"],
     },
+    {
+        id: "enc_serpents",
+        label: "Serpents",
+        waves: 9,
+        enemyPool: ["chaser", "flanker", "exploder", "snake"],
+    },
 ];
 
 export const BOSS_ENCOUNTERS: RoomEncounterConfig[] = [
@@ -41,12 +47,12 @@ export const BOSS_ENCOUNTERS: RoomEncounterConfig[] = [
         id: "enc_boss_serpent",
         label: "Ouroboros",
         waves: 1,
-        enemyPool: ["flanker", "splitter", "chaser"],
+        enemyPool: ["flanker", "splitter", "chaser", "snake"],
         bossType: "serpent",
     },
 ];
 
-export type ChaosWaveType = "shielded_rangers" | "detonator_rush" | "mitosis_swarm" | "speed_lock";
+export type ChaosWaveType = "shielded_rangers" | "detonator_rush" | "mitosis_swarm" | "speed_lock" | "serpent_chase";
 
 export const CHAOS_ENCOUNTERS: Record<ChaosWaveType, ChaosWavePreset> = {
     shielded_rangers: {
@@ -67,6 +73,11 @@ export const CHAOS_ENCOUNTERS: Record<ChaosWaveType, ChaosWavePreset> = {
     speed_lock: {
         label: "SPEED LOCK",
         enemies: ["flanker", "flanker", "flanker", "flanker", "seeker_nest", "seeker_nest"],
+        spawnInterval: 0.4,
+    },
+    serpent_chase: {
+        label: "SERPENT CHASE",
+        enemies: ["flanker", "flanker", "flanker", "snake", "snake", "snake"],
         spawnInterval: 0.4,
     },
 };

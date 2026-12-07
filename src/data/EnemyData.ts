@@ -1,5 +1,5 @@
-export type EnemyType = "chaser" | "exploder" | "ranger" | "splitter" | "tank" | "flanker" | "shielder" | "seeker" | "seeker_cage" | "seeker_nest";
-export const ENEMY_TYPES: EnemyType[] = ["chaser", "exploder", "ranger", "splitter", "tank", "flanker", "shielder", "seeker_nest"];
+export type EnemyType = "chaser" | "exploder" | "ranger" | "splitter" | "tank" | "flanker" | "shielder" | "seeker" | "seeker_cage" | "seeker_nest" | "snake";
+export const ENEMY_TYPES: EnemyType[] = ["chaser", "exploder", "ranger", "splitter", "tank", "flanker", "shielder", "seeker_nest", "snake"];
 
 export type BossType = "architect" | "warden" | "singularity" | "serpent";
 export const BOSS_TYPES: BossType[] = ["architect", "warden", "singularity", "serpent"];
@@ -110,6 +110,19 @@ export const ENEMY_CONFIG: Record<EnemyType | BossType, EnemyConfig> = {
         spawn: { threat: 2.5, maxAlive: 2, unlockProgress: 0.15, startWeight: 10, endWeight: 24 },
         attacks: {
             trigger: { range: 190, damage: 0, knockback: 0, cooldown: 0, chargeTime: 1.4, duration: 10 },
+        },
+    },
+    snake: {
+        health: 40,
+        speed: 140,
+        radius: 7,
+        color: 0x39ff14,
+        meleeDamage: 10,
+        meleeKnockback: 50,
+        meleeCooldown: .5,
+        spawn: { threat: 1.5, maxAlive: 5, unlockProgress: 0.15, startWeight: 10, endWeight: 24 },
+        attacks: {
+            acidPool: { range: 300, damage: 45, knockback: 0, cooldown: 1, chargeTime: 0, duration: 2, damageArea: 44 },
         },
     },
     splitter: {
